@@ -17,7 +17,7 @@ import { canWrite } from '../../lib/permissions.js';
 // Список входящих платежей. Используется и на странице «Входящие платежи», и на странице реестра
 // (fixedQuery: {registry_id}, showRegistry: false) и на странице выписки (fixedQuery: {statement_id}).
 // selection — колонка галочек для выгрузки в реестр (ui/exportSelection.js), только на странице «Входящие».
-export function createIncomingList(refs, { fixedQuery = {}, showRegistry = true, compact = false, selection } = {}) {
+export function createIncomingList(refs, { fixedQuery = {}, showRegistry = true, compact = false, selection, canEditRows = true } = {}) {
   const fields = incomingPaymentFields({ banks: refs.banks, categories: refs.incomingCategories });
   return createCrudList({
     entityTitle: 'Платёж',
@@ -29,6 +29,7 @@ export function createIncomingList(refs, { fixedQuery = {}, showRegistry = true,
     groupBy: (r) => monthLabel(r.payment_date),
     rowClass: (r) => [seasonRowClass(r), r.attention ? 'row-attention' : null].filter(Boolean).join(' ') || null,
     canAdd: !compact,
+    canEditRows,
     selection,
     filters: compact ? [] : [
       { name: 'bank_account_id', label: 'Счёт', type: 'select', options: bankFilterOptions(refs.banks) },
@@ -145,7 +146,7 @@ export async function incomingPaymentsPage(container) {
   }
   // Выгрузка в реестр меняет данные (помечает платежи), поэтому галочки и панель выбора только у администратора.
   const exporting = canWrite() ? createExportSelection({ bankName: refs.bankName }) : null;
-  const list = createIncomingList(refs, { selection: exporting?.selection });
+  const list = createIncomingList(refs, { selection: exporting?.selection, canEditRows: false });
   exporting?.bind(list);
   container.replaceChildren(el('div', { class: 'page' }, [
     el('div', { class: 'section-header' }, [el('h1', {}, 'Входящие платежи'), assignActions(list)]),

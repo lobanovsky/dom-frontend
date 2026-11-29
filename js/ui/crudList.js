@@ -29,7 +29,7 @@ import { radioFilter } from './radioFilter.js';
 export function createCrudList({
   api, columns, fields, watch, filters = [], fixedQuery = {}, fixed = {},
   entityTitle, addLabel = 'Добавить', emptyMessage, deleteMessage = (row) => 'Удалить запись?',
-  canEdit = canWrite(), canAdd = true, extraActions, groupBy, rowClass, newDefaults = {}, onReorder, selection, formInitialFocus,
+  canEdit = canWrite(), canEditRows = canEdit, canAdd = true, extraActions, groupBy, rowClass, newDefaults = {}, onReorder, selection, formInitialFocus,
 }) {
   let offset = 0;
   let pageSize = loadPageSize();
@@ -158,7 +158,7 @@ export function createCrudList({
       selection: showDeleted ? null : selection,
       rows: lastItems,
       emptyMessage: showDeleted ? 'Удалённых записей нет' : emptyMessage,
-      rowActions: !canEdit ? null : showDeleted
+      rowActions: !canEditRows ? null : showDeleted
         ? (row) => [el('button', { type: 'button', class: 'btn btn-sm', onclick: () => restore(row) }, 'Восстановить')]
         : (row) => [
           ...(extraActions ? extraActions(row) : []),

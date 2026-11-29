@@ -10,7 +10,7 @@ import { loadPaymentRefs, bankFilterOptions, categoryFilterOptions, dateFilters,
 
 // Список исходящих платежей. Используется и на странице «Исходящие платежи», и на странице выписки
 // (fixedQuery: {statement_id}, showSource: false).
-export function createOutgoingList(refs, { fixedQuery = {}, showSource = true } = {}) {
+export function createOutgoingList(refs, { fixedQuery = {}, showSource = true, canEditRows = true } = {}) {
   return createCrudList({
     entityTitle: 'Платёж',
     addLabel: 'Добавить платёж',
@@ -18,6 +18,7 @@ export function createOutgoingList(refs, { fixedQuery = {}, showSource = true } 
     groupBy: (r) => monthLabel(r.payment_date),
     rowClass: seasonRowClass,
     fixedQuery,
+    canEditRows,
     fields: outgoingPaymentFields({ banks: refs.banks, categories: refs.outgoingCategories }),
     filters: [
       { name: 'bank_account_id', label: 'Со счёта', type: 'select', options: bankFilterOptions(refs.banks) },
@@ -55,7 +56,7 @@ export async function outgoingPaymentsPage(container) {
     container.replaceChildren(el('div', { class: 'table-status table-status-error' }, describeApiError(err).message));
     return;
   }
-  const list = createOutgoingList(refs);
+  const list = createOutgoingList(refs, { canEditRows: false });
   container.replaceChildren(el('div', { class: 'page' }, [
     el('div', { class: 'section-header' }, [el('h1', {}, 'Исходящие платежи'), assignActions(list, { direction: 'outgoing' })]),
     refs.banks.length ? null : el('div', { class: 'form-error' }, ['Сначала добавьте ', el('a', { href: '/bank-accounts' }, 'банковский счёт'), '.']),
