@@ -135,11 +135,13 @@ export async function residentRequestsPage(container) {
             ['Способ связи', [channels[r.channel], r.handle].filter(Boolean).join(' · ')],
             ['Удобное время', r.available_from ? `${r.available_from.slice(0, 5)}–${r.available_to.slice(0, 5)} МСК` : null],
           ]),
-          el('h3', {}, 'История статусов'),
-          el('ul', {}, (r.history || []).map((e) => el('li', { style: 'overflow-wrap: anywhere' }, `${date(e.created_at)} МСК · ${e.admin} · ${statuses[e.previous_status]} → ${statuses[e.status]}${e.comment ? ' · ' + e.comment : ''}`))),
           error,
+          actions.children.length > 1 ? actions : null,
+          el('section', { class: 'request-status-history' }, [
+            el('h3', {}, 'История статусов'),
+            el('ul', {}, (r.history || []).map((e) => el('li', { style: 'overflow-wrap: anywhere' }, `${date(e.created_at)} МСК · ${e.admin} · ${statuses[e.previous_status]} → ${statuses[e.status]}${e.comment ? ' · ' + e.comment : ''}`))),
+          ]),
         );
-        if (actions.children.length > 1) content.append(actions);
       } catch (e) { content.replaceChildren(el('p', { role: 'alert' }, e.message)); }
     };
     await details();
