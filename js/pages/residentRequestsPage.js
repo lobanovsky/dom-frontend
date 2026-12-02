@@ -1,3 +1,4 @@
+import { definitionList } from './common.js';
 import { el } from '../lib/dom.js';
 import { client } from '../api/client.js';
 import { buildingsApi } from '../api/resources.js';
@@ -123,10 +124,17 @@ export async function residentRequestsPage(container) {
         }
         content.replaceChildren(
           el('p', {}, [statusBadge(r.status), `${r.urgent ? ' · Срочно' : ''} · ${date(r.created_at)} МСК`]),
-          places(r), el('p', {}, r.author),
-          el('p', { style: 'white-space: pre-wrap; overflow-wrap: anywhere' }, r.description),
-          el('p', {}, `${formatPhone(r.phone)} · ${channels[r.channel]}${r.handle ? ' · ' + r.handle : ''}`),
-          ...(r.available_from ? [el('p', {}, `Удобное время: ${r.available_from.slice(0, 5)}–${r.available_to.slice(0, 5)} МСК`)] : []),
+          el('section', { class: 'request-description' }, [
+            el('h3', {}, 'Описание заявки'),
+            el('p', {}, r.description),
+          ]),
+          definitionList([
+            ['Помещения', places(r)],
+            ['Заявитель', r.author],
+            ['Телефон', el('a', { href: `tel:+${r.phone}` }, formatPhone(r.phone))],
+            ['Способ связи', [channels[r.channel], r.handle].filter(Boolean).join(' · ')],
+            ['Удобное время', r.available_from ? `${r.available_from.slice(0, 5)}–${r.available_to.slice(0, 5)} МСК` : null],
+          ]),
           el('h3', {}, 'История статусов'),
           el('ul', {}, (r.history || []).map((e) => el('li', { style: 'overflow-wrap: anywhere' }, `${date(e.created_at)} МСК · ${e.admin} · ${statuses[e.previous_status]} → ${statuses[e.status]}${e.comment ? ' · ' + e.comment : ''}`))),
           error,
