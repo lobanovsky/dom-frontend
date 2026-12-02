@@ -136,7 +136,7 @@ export async function residentRequestsPage(container) {
             ['Удобное время', r.available_from ? `${r.available_from.slice(0, 5)}–${r.available_to.slice(0, 5)} МСК` : null],
           ]),
           error,
-          actions.children.length > 1 ? actions : null,
+          ...(actions.children.length > 1 ? [actions] : []),
           el('section', { class: 'request-status-history' }, [
             el('h3', {}, 'История статусов'),
             el('ul', {}, (r.history || []).map((e) => el('li', { style: 'overflow-wrap: anywhere' }, `${date(e.created_at)} МСК · ${e.admin} · ${statuses[e.previous_status]} → ${statuses[e.status]}${e.comment ? ' · ' + e.comment : ''}`))),
