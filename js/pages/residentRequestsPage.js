@@ -14,7 +14,8 @@ function statusBadge(status) {
   return el('span', { class: `badge ${style}` }, [el('span', { 'aria-hidden': 'true' }, icon), ' ', statuses[status]]);
 }
 const date = (value) => new Date(value).toLocaleString('ru-RU', { timeZone: 'Europe/Moscow' });
-const place = (r) => `${r.address} · ${r.premises_kind} № ${r.premises_number}`;
+const places = (r) => el('div', {}, (r.properties ?? [r]).map((p) =>
+  el('div', {}, `${p.address} · ${p.premises_kind} № ${p.premises_number}`)));
 const option = (value, label) => el('option', { value }, label);
 
 export async function residentRequestsPage(container) {
@@ -66,7 +67,7 @@ export async function residentRequestsPage(container) {
         emptyMessage: 'Заявок по этим условиям нет', columns: [
         { key: 'id', primary: true, label: '№', render: (r) => el('button', { type: 'button', class: 'link-button', onclick: () => open(r.id) }, String(r.id)) },
         { key: 'created_at', label: 'Дата (МСК)', render: (r) => date(r.created_at) },
-        { key: 'premises_number', label: 'Помещение', render: place },
+        { key: 'premises_number', label: 'Помещения', render: places },
         { key: 'author', label: 'Заявитель' },
         { key: 'description', label: 'Описание', render: (r) => r.description.length > 100 ? r.description.slice(0, 100) + '…' : r.description },
         { key: 'urgent', label: 'Срочность', render: (r) => r.urgent ? el('strong', {}, 'Срочно') : 'Обычная' },
@@ -122,7 +123,7 @@ export async function residentRequestsPage(container) {
         }
         content.replaceChildren(
           el('p', {}, [statusBadge(r.status), `${r.urgent ? ' · Срочно' : ''} · ${date(r.created_at)} МСК`]),
-          el('p', {}, place(r)), el('p', {}, r.author),
+          places(r), el('p', {}, r.author),
           el('p', { style: 'white-space: pre-wrap; overflow-wrap: anywhere' }, r.description),
           el('p', {}, `${formatPhone(r.phone)} · ${channels[r.channel]}${r.handle ? ' · ' + r.handle : ''}`),
           ...(r.available_from ? [el('p', {}, `Удобное время: ${r.available_from.slice(0, 5)}–${r.available_to.slice(0, 5)} МСК`)] : []),
