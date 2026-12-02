@@ -7,7 +7,12 @@ import { formatPhone } from '../lib/format.js';
 
 const path = '/api/v1/resident-requests';
 const statuses = { new: 'Новая', in_progress: 'В работе', done: 'Выполнена', rejected: 'Отклонена' };
-const channels = { phone: 'Телефон', whatsapp: 'WhatsApp', telegram: 'Telegram', max: 'MAX' };
+const channels = { phone: 'Телефон', whatsapp: 'WhatsApp', telegram: 'Telegram', max: 'MAX', any: 'Неважно' };
+const statusStyles = { new: ['badge-request-new', '●'], in_progress: ['badge-warning', '◷'], done: ['badge-success', '✓'], rejected: ['badge-danger', '✕'] };
+function statusBadge(status) {
+  const [style, icon] = statusStyles[status];
+  return el('span', { class: `badge ${style}` }, [el('span', { 'aria-hidden': 'true' }, icon), ' ', statuses[status]]);
+}
 const date = (value) => new Date(value).toLocaleString('ru-RU', { timeZone: 'Europe/Moscow' });
 const place = (r) => `${r.address} · ${r.premises_kind} № ${r.premises_number}`;
 const option = (value, label) => el('option', { value }, label);
@@ -56,14 +61,16 @@ export async function residentRequestsPage(container) {
       } });
       if (current !== sequence) return;
       if (!items.length && start > 0) { offset = start - 50; return load(); }
-      host.replaceChildren(renderTable({ rows: items, emptyMessage: 'Заявок по этим условиям нет', columns: [
+      host.replaceChildren(renderTable({ rows: items,
+        rowActions: (r) => [el('button', { type: 'button', class: 'btn btn-sm', onclick: () => open(r.id) }, 'Просмотреть')],
+        emptyMessage: 'Заявок по этим условиям нет', columns: [
         { key: 'id', primary: true, label: '№', render: (r) => el('button', { type: 'button', class: 'link-button', onclick: () => open(r.id) }, String(r.id)) },
         { key: 'created_at', label: 'Дата (МСК)', render: (r) => date(r.created_at) },
         { key: 'premises_number', label: 'Помещение', render: place },
         { key: 'author', label: 'Заявитель' },
         { key: 'description', label: 'Описание', render: (r) => r.description.length > 100 ? r.description.slice(0, 100) + '…' : r.description },
         { key: 'urgent', label: 'Срочность', render: (r) => r.urgent ? el('strong', {}, 'Срочно') : 'Обычная' },
-        { key: 'status', label: 'Статус', render: (r) => statuses[r.status] },
+        { key: 'status', label: 'Статус', render: (r) => statusBadge(r.status) },
       ] }), el('div', { class: 'pager' }, [
         el('button', { type: 'button', class: 'btn', disabled: start === 0, onclick: () => { offset = start - 50; load(); } }, '← Назад'),
         el('button', { type: 'button', class: 'btn', disabled: !more, onclick: () => { offset = start + 50; load(); } }, 'Вперёд →'),
@@ -80,7 +87,7 @@ export async function residentRequestsPage(container) {
       try {
         const r = await client.get(`${path}/${id}`);
         const error = el('p', { role: 'alert' });
-        const actions = el('fieldset', {}, el('legend', {}, 'Сменить статус'));
+        const actions = el('fieldset', { class: 'request-status-actions' }, el('legend', {}, 'Сменить статус'));
         async function change(next, comment = '') {
           actions.disabled = true;
           error.textContent = '';
@@ -105,14 +112,16 @@ export async function residentRequestsPage(container) {
               }, [
                 el('label', { class: 'field' }, ['Комментарий (необязательно)', comment]),
                 el('p', { class: 'field-help' }, 'Комментарий увидит житель.'),
-                el('button', { type: 'submit', class: 'btn btn-danger' }, 'Отклонить заявку'),
-                el('button', { type: 'button', class: 'btn', onclick: details }, 'Отмена'),
+                el('div', { class: 'request-status-buttons' }, [
+                  el('button', { type: 'submit', class: 'btn btn-danger' }, 'Отклонить заявку'),
+                  el('button', { type: 'button', class: 'btn', onclick: details }, 'Отмена'),
+                ]),
               ]));
             } }, 'Отклонить'),
           );
         }
         content.replaceChildren(
-          el('p', {}, `${statuses[r.status]}${r.urgent ? ' · Срочно' : ''} · ${date(r.created_at)} МСК`),
+          el('p', {}, [statusBadge(r.status), `${r.urgent ? ' · Срочно' : ''} · ${date(r.created_at)} МСК`]),
           el('p', {}, place(r)), el('p', {}, r.author),
           el('p', { style: 'white-space: pre-wrap; overflow-wrap: anywhere' }, r.description),
           el('p', {}, `${formatPhone(r.phone)} · ${channels[r.channel]}${r.handle ? ' · ' + r.handle : ''}`),
