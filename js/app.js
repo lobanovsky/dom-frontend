@@ -1,3 +1,4 @@
+import { residentRequestsPage } from './pages/residentRequestsPage.js';
 import { createRouter } from './router.js';
 import { onUnauthenticated, onGlobalError, ApiError } from './api/client.js';
 import { me } from './api/auth.js';
@@ -62,6 +63,7 @@ const routes = [
   { pattern: '/gate-access', mount: (container) => { if (canManageGate()) return gatePage(container); container.textContent = 'Недостаточно прав'; } },
   { pattern: '/gate-access/view', mount: adminOnly(gateAccessViewPage) },
   { pattern: '/gate-access/service', mount: adminOnly(gateServiceAccessPage) },
+  { pattern: '/resident-requests', mount: adminOnly(residentRequestsPage) },
   { pattern: '/organizations', mount: organizationsPage },
   { pattern: '/legal-entities', mount: legalEntitiesPage },
   { pattern: '/persons', mount: personsPage },

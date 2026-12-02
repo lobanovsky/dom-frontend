@@ -12,6 +12,7 @@ export const NAV = [
     { href:'/gate-access/service', adminOnly:true, label:'Служебные доступы', icon:'<path d="M12 3v18M3 12h18"/><circle cx="12" cy="12" r="9"/>' },
   ] },
   { href: '/meters', label: 'Счётчики', icon: '<circle cx="12" cy="12" r="9"/><path d="M12 12l4-4M7 12h1M12 7v1M17 12h-1"/>' },
+  { href: '/resident-requests', adminOnly: true, label: 'Заявки от жителей', icon: '<path d="M4 4h16v13H9l-5 4zM8 8h8M8 12h8"/>' },
   {
     group: 'Финансы',
     icon: '<circle cx="12" cy="12" r="9"/><path d="M14.5 9.2c-.4-.8-1.300-1.200-2.500-1.200-1.500 0-2.500.8-2.500 1.900 0 2.600 5.200 1.300 5.200 4 0 1.100-1.100 1.900-2.700 1.900-1.300 0-2.300-.5-2.700-1.400M12 6v1.500M12 16.500V18"/>',

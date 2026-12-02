@@ -1,0 +1,129 @@
+import { el } from '../lib/dom.js';
+import { client } from '../api/client.js';
+import { buildingsApi } from '../api/resources.js';
+import { openModal } from '../ui/modal.js';
+import { renderTable } from '../ui/table.js';
+import { formatPhone } from '../lib/format.js';
+
+const path = '/api/v1/resident-requests';
+const statuses = { new: 'Новая', in_progress: 'В работе', done: 'Выполнена', rejected: 'Отклонена' };
+const channels = { phone: 'Телефон', whatsapp: 'WhatsApp', telegram: 'Telegram', max: 'MAX' };
+const date = (value) => new Date(value).toLocaleString('ru-RU', { timeZone: 'Europe/Moscow' });
+const place = (r) => `${r.address} · ${r.premises_kind} № ${r.premises_number}`;
+const option = (value, label) => el('option', { value }, label);
+
+export async function residentRequestsPage(container) {
+  let offset = 0;
+  let sequence = 0;
+  const host = el('div', {});
+  const status = el('select', {}, [option('open', 'Открытые'), option('', 'Все'), ...Object.entries(statuses).map(([v, l]) => option(v, l))]);
+  const urgent = el('select', {}, [option('', 'Все'), option('true', 'Срочные'), option('false', 'Обычные')]);
+  const building = el('select', {}, option('', 'Все дома'));
+  const search = el('input', { type: 'search', maxlength: 120, placeholder: 'Номер заявки, помещение или имя' });
+  const filters = el('form', { class: 'table-toolbar', onsubmit: (event) => {
+    event.preventDefault();
+    refresh();
+  } }, [
+    el('label', { class: 'field' }, ['Статус', status]),
+    el('label', { class: 'field' }, ['Срочность', urgent]),
+    el('label', { class: 'field' }, ['Дом', building]),
+    el('label', { class: 'field' }, ['Поиск', search]),
+    el('button', { type: 'submit', class: 'btn' }, 'Найти'),
+  ]);
+  for (const select of [status, urgent, building]) select.addEventListener('change', refresh);
+  container.replaceChildren(el('div', { class: 'page' }, [el('h1', {}, 'Заявки от жителей'), filters, host]));
+  await Promise.all([load(), loadBuildings()]);
+
+  function refresh() { offset = 0; return load(); }
+
+  async function loadBuildings() {
+    try {
+      for (let start = 0; ; start += 200) {
+        const { items } = await buildingsApi.list({ limit: 200, offset: start });
+        building.append(...items.map((b) => option(b.id, b.name || b.address)));
+        if (items.length < 200) break;
+      }
+    } catch { building.options[0].textContent = 'Не удалось загрузить список домов'; }
+  }
+
+  async function load() {
+    const current = ++sequence;
+    const start = offset;
+    host.replaceChildren(el('p', { role: 'status' }, 'Загрузка…'));
+    try {
+      const { items, has_more: more } = await client.get(path, { query: {
+        offset: start, status: status.value, urgent: urgent.value, building_id: building.value, q: search.value.trim(),
+      } });
+      if (current !== sequence) return;
+      if (!items.length && start > 0) { offset = start - 50; return load(); }
+      host.replaceChildren(renderTable({ rows: items, emptyMessage: 'Заявок по этим условиям нет', columns: [
+        { key: 'id', primary: true, label: '№', render: (r) => el('button', { type: 'button', class: 'link-button', onclick: () => open(r.id) }, String(r.id)) },
+        { key: 'created_at', label: 'Дата (МСК)', render: (r) => date(r.created_at) },
+        { key: 'premises_number', label: 'Помещение', render: place },
+        { key: 'author', label: 'Заявитель' },
+        { key: 'description', label: 'Описание', render: (r) => r.description.length > 100 ? r.description.slice(0, 100) + '…' : r.description },
+        { key: 'urgent', label: 'Срочность', render: (r) => r.urgent ? el('strong', {}, 'Срочно') : 'Обычная' },
+        { key: 'status', label: 'Статус', render: (r) => statuses[r.status] },
+      ] }), el('div', { class: 'pager' }, [
+        el('button', { type: 'button', class: 'btn', disabled: start === 0, onclick: () => { offset = start - 50; load(); } }, '← Назад'),
+        el('button', { type: 'button', class: 'btn', disabled: !more, onclick: () => { offset = start + 50; load(); } }, 'Вперёд →'),
+      ]));
+    } catch (error) {
+      if (current === sequence) host.replaceChildren(el('p', { role: 'alert' }, error.message));
+    }
+  }
+
+  async function open(id) {
+    const content = el('div', {}, 'Загрузка…');
+    openModal({ title: `Заявка № ${id}`, content, wide: true });
+    const details = async () => {
+      try {
+        const r = await client.get(`${path}/${id}`);
+        const error = el('p', { role: 'alert' });
+        const actions = el('fieldset', {}, el('legend', {}, 'Сменить статус'));
+        async function change(next, comment = '') {
+          actions.disabled = true;
+          error.textContent = '';
+          try {
+            await client.post(`${path}/${id}/status`, { previous_status: r.status, status: next, comment });
+            await Promise.all([details(), load()]);
+          } catch (e) {
+            if (e.status === 409) {
+              await Promise.all([details(), load()]);
+              content.prepend(el('p', { role: 'alert' }, 'Статус изменился. Показана актуальная заявка.'));
+            } else error.textContent = e.message;
+          } finally { actions.disabled = false; }
+        }
+        const next = r.status === 'new' ? 'in_progress' : 'done';
+        if (['new', 'in_progress'].includes(r.status)) {
+          actions.append(
+            el('button', { type: 'button', class: 'btn', onclick: () => change(next) }, r.status === 'new' ? 'Взять в работу' : 'Отметить выполненной'),
+            el('button', { type: 'button', class: 'btn btn-danger-text', onclick: () => {
+              const comment = el('textarea', { maxlength: 2000, rows: 4 });
+              actions.replaceChildren(el('legend', {}, 'Отклонить заявку'), el('form', {
+                onsubmit: (event) => { event.preventDefault(); change('rejected', comment.value); },
+              }, [
+                el('label', { class: 'field' }, ['Комментарий (необязательно)', comment]),
+                el('p', { class: 'field-help' }, 'Комментарий увидит житель.'),
+                el('button', { type: 'submit', class: 'btn btn-danger' }, 'Отклонить заявку'),
+                el('button', { type: 'button', class: 'btn', onclick: details }, 'Отмена'),
+              ]));
+            } }, 'Отклонить'),
+          );
+        }
+        content.replaceChildren(
+          el('p', {}, `${statuses[r.status]}${r.urgent ? ' · Срочно' : ''} · ${date(r.created_at)} МСК`),
+          el('p', {}, place(r)), el('p', {}, r.author),
+          el('p', { style: 'white-space: pre-wrap; overflow-wrap: anywhere' }, r.description),
+          el('p', {}, `${formatPhone(r.phone)} · ${channels[r.channel]}${r.handle ? ' · ' + r.handle : ''}`),
+          ...(r.available_from ? [el('p', {}, `Удобное время: ${r.available_from.slice(0, 5)}–${r.available_to.slice(0, 5)} МСК`)] : []),
+          el('h3', {}, 'История статусов'),
+          el('ul', {}, (r.history || []).map((e) => el('li', { style: 'overflow-wrap: anywhere' }, `${date(e.created_at)} МСК · ${e.admin} · ${statuses[e.previous_status]} → ${statuses[e.status]}${e.comment ? ' · ' + e.comment : ''}`))),
+          error,
+        );
+        if (actions.children.length > 1) content.append(actions);
+      } catch (e) { content.replaceChildren(el('p', { role: 'alert' }, e.message)); }
+    };
+    await details();
+  }
+}
