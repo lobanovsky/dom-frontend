@@ -4,7 +4,8 @@ import { confirmDialog } from './confirmDialog.js';
 import { openEntityForm } from './entityForm.js';
 import { toast } from './toast.js';
 import { describeApiError } from '../lib/apiErrors.js';
-import { PAGE_SIZES, loadPageSize, savePageSize } from '../lib/pageSize.js';
+import { loadPageSize, savePageSize } from '../lib/pageSize.js';
+import { createPager } from './pager.js';
 import { canWrite } from '../lib/permissions.js';
 
 import { radioFilter } from './radioFilter.js';
@@ -40,13 +41,12 @@ export function createCrudList({
   let lastItems = [];
 
   const tableHost = el('div', { class: 'crud-table' }, el('div', { class: 'table-status' }, 'Загрузка…'));
-  const prevButton = el('button', { type: 'button', class: 'btn btn-ghost', onclick: () => { offset = Math.max(0, offset - pageSize); load(); } }, '← Назад');
-  const nextButton = el('button', { type: 'button', class: 'btn btn-ghost', onclick: () => { offset += pageSize; load(); } }, 'Вперёд →');
-  const pageInfo = el('span', { class: 'pager-info' });
-  const sizeSelect = el('select', { 'aria-label': 'Строк на странице' }, PAGE_SIZES.map((n) => el('option', { value: String(n) }, String(n))));
-  sizeSelect.value = String(pageSize);
-  sizeSelect.addEventListener('change', () => { pageSize = Number(sizeSelect.value); savePageSize(pageSize); offset = 0; load(); });
-  const pager = el('div', { class: 'pager' }, [prevButton, pageInfo, nextButton, el('label', { class: 'pager-size' }, ['На странице: ', sizeSelect])]);
+  const pager = createPager({
+    pageSize,
+    onPrevious: () => { offset = Math.max(0, offset - pageSize); load(); },
+    onNext: () => { offset += pageSize; load(); },
+    onSizeChange: (size) => { pageSize = size; savePageSize(size); offset = 0; load(); },
+  });
 
   const addButton = canEdit && canAdd ? el('button', { type: 'button', class: 'btn btn-primary btn-add', onclick: () => openForm(null) }, addLabel) : null;
   const toolbar = el('div', { class: 'table-toolbar' }, [
@@ -175,11 +175,7 @@ export function createCrudList({
       if (current !== seq) return;
       lastItems = items;
       draw();
-      prevButton.disabled = offset === 0;
-      nextButton.disabled = items.length < pageSize;
-      // Пока выбран не минимальный размер страницы, панель остаётся: иначе его нельзя уменьшить обратно.
-      pager.hidden = offset === 0 && items.length < pageSize && pageSize === PAGE_SIZES[0];
-      pageInfo.textContent = `${offset + 1}–${offset + items.length}`;
+      pager.update({ offset, count: items.length, limit: pageSize, hasMore: items.length >= pageSize });
     } catch (err) {
       if (current !== seq) return;
       tableHost.replaceChildren(el('div', { class: 'table-status table-status-error' }, describeApiError(err).message));
@@ -189,7 +185,7 @@ export function createCrudList({
   load();
   // Текущие фильтры списка (для действий над выборкой: определение лицевых счетов и т.п.).
   const getQuery = () => ({ ...fixedQuery, ...filterValues });
-  return { element: el('div', { class: 'crud-list' }, [toolbar, tableHost, pager]), reload: load, redraw: draw, getQuery };
+  return { element: el('div', { class: 'crud-list' }, [toolbar, tableHost, pager.element]), reload: load, redraw: draw, getQuery };
 }
 
 // Страница-справочник: заголовок + список.

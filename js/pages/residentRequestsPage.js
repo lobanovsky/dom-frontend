@@ -4,6 +4,8 @@ import { client } from '../api/client.js';
 import { buildingsApi } from '../api/resources.js';
 import { openModal } from '../ui/modal.js';
 import { renderTable } from '../ui/table.js';
+import { createPager } from '../ui/pager.js';
+import { loadPageSize, savePageSize } from '../lib/pageSize.js';
 import { formatPhone } from '../lib/format.js';
 
 const path = '/api/v1/resident-requests';
@@ -21,6 +23,13 @@ const option = (value, label) => el('option', { value }, label);
 
 export async function residentRequestsPage(container) {
   let offset = 0;
+  let pageSize = loadPageSize();
+  const pager = createPager({
+    pageSize,
+    onPrevious: () => { offset = Math.max(0, offset - pageSize); load(); },
+    onNext: () => { offset += pageSize; load(); },
+    onSizeChange: (size) => { pageSize = size; savePageSize(size); refresh(); },
+  });
   let sequence = 0;
   const host = el('div', {});
   const status = el('select', {}, [option('open', 'Открытые'), option('', 'Все'), ...Object.entries(statuses).map(([v, l]) => option(v, l))]);
@@ -38,7 +47,7 @@ export async function residentRequestsPage(container) {
     el('button', { type: 'submit', class: 'btn' }, 'Найти'),
   ]);
   for (const select of [status, urgent, building]) select.addEventListener('change', refresh);
-  container.replaceChildren(el('div', { class: 'page' }, [el('h1', {}, 'Заявки от жителей'), filters, host]));
+  container.replaceChildren(el('div', { class: 'page' }, [el('h1', {}, 'Заявки от жителей'), filters, host, pager.element]));
   await Promise.all([load(), loadBuildings()]);
 
   function refresh() { offset = 0; return load(); }
@@ -56,13 +65,15 @@ export async function residentRequestsPage(container) {
   async function load() {
     const current = ++sequence;
     const start = offset;
+    const limit = pageSize;
+    pager.setLoading();
     host.replaceChildren(el('p', { role: 'status' }, 'Загрузка…'));
     try {
       const { items, has_more: more } = await client.get(path, { query: {
-        offset: start, status: status.value, urgent: urgent.value, building_id: building.value, q: search.value.trim(),
+        offset: start, limit, status: status.value, urgent: urgent.value, building_id: building.value, q: search.value.trim(),
       } });
       if (current !== sequence) return;
-      if (!items.length && start > 0) { offset = start - 50; return load(); }
+      if (!items.length && start > 0) { offset = Math.max(0, start - limit); return load(); }
       host.replaceChildren(renderTable({ rows: items,
         rowActions: (r) => [el('button', { type: 'button', class: 'btn btn-sm', onclick: () => open(r.id) }, 'Просмотреть')],
         emptyMessage: 'Заявок по этим условиям нет', columns: [
@@ -73,10 +84,8 @@ export async function residentRequestsPage(container) {
         { key: 'description', label: 'Описание', render: (r) => r.description.length > 100 ? r.description.slice(0, 100) + '…' : r.description },
         { key: 'urgent', label: 'Срочность', render: (r) => r.urgent ? el('strong', {}, 'Срочно') : 'Обычная' },
         { key: 'status', label: 'Статус', render: (r) => statusBadge(r.status) },
-      ] }), el('div', { class: 'pager' }, [
-        el('button', { type: 'button', class: 'btn', disabled: start === 0, onclick: () => { offset = start - 50; load(); } }, '← Назад'),
-        el('button', { type: 'button', class: 'btn', disabled: !more, onclick: () => { offset = start + 50; load(); } }, 'Вперёд →'),
-      ]));
+      ] }));
+      pager.update({ offset: start, count: items.length, limit, hasMore: more });
     } catch (error) {
       if (current === sequence) host.replaceChildren(el('p', { role: 'alert' }, error.message));
     }
