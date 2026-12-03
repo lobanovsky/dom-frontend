@@ -60,7 +60,7 @@ function isGlobalError(error) {
   return error.status === 0 || error.status >= 500;
 }
 
-export async function request(method, path, { query, body, signal } = {}) {
+export async function request(method, path, { query, body, signal, quiet = false } = {}) {
   const url = `${config.apiBase}${path}${buildQueryString(query)}`;
   const headers = {};
   let payload;
@@ -79,7 +79,7 @@ export async function request(method, path, { query, body, signal } = {}) {
   } catch (err) {
     if (err && err.name === 'AbortError') throw err;
     const networkError = new ApiError({ status: 0, message: 'Не удалось связаться с сервером' });
-    if (globalErrorHandler) globalErrorHandler(networkError);
+    if (!quiet && globalErrorHandler) globalErrorHandler(networkError);
     throw networkError;
   }
 
@@ -93,7 +93,7 @@ export async function request(method, path, { query, body, signal } = {}) {
   if (error.status === 401) {
     if (unauthenticatedHandler) unauthenticatedHandler();
   } else if (isGlobalError(error)) {
-    if (globalErrorHandler) globalErrorHandler(error);
+    if (!quiet && globalErrorHandler) globalErrorHandler(error);
   }
   throw error;
 }

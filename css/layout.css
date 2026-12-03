@@ -300,3 +300,21 @@ button.shell-nav-group {
     transition: none;
   }
 }
+
+.shell-nav-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  margin-left: auto;
+  border-radius: 999px;
+  background: #e2f2e7;
+  color: #225d38;
+  font-size: .75rem;
+  font-weight: 700;
+}
+.shell-nav-group[aria-expanded='true'] .shell-nav-count { display: none; }
+.shell-nav-group[aria-expanded='false'] .shell-nav-count:not([hidden]) + .shell-nav-chevron { margin-left: 0; }

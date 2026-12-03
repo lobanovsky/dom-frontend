@@ -1,3 +1,4 @@
+import { client } from '../../api/client.js';
 import { el } from '../../lib/dom.js';
 import { logout as apiLogout } from '../../api/auth.js';
 import { config } from '../../config.js';
@@ -23,10 +24,44 @@ export function renderShell(container, { onLogout } = {}) {
   // Группы сворачиваются; раскрытые вручную запоминаются, группа с текущей страницей раскрыта всегда.
   const openGroups = loadOpenGroups();
   const groups = [];
+  const countPaths = new Map([
+    ['/gate-access', '/api/v1/gate-access/pending-count'],
+    ['/resident-requests', '/api/v1/resident-requests/open-count'],
+  ]);
+  const badges = new Map();
+  const controller = new AbortController();
+  let refreshing = false;
+
+  function countBadge(href) {
+    if (!countPaths.has(href)) return null;
+    const badge = el('span', { class: 'shell-nav-count', hidden: true });
+    if (!badges.has(href)) badges.set(href, []);
+    badges.get(href).push(badge);
+    return badge;
+  }
+
+  function navLink(item) {
+    return el('a', { href: item.href, class: 'shell-nav-link' }, [navIcon(item), item.label, countBadge(item.href)]);
+  }
+
+  async function refreshCounts() {
+    if (refreshing || document.hidden || controller.signal.aborted) return;
+    refreshing = true;
+    try {
+      await Promise.allSettled([...badges].map(async ([href, nodes]) => {
+        const { count } = await client.get(countPaths.get(href), { signal: controller.signal, quiet: true });
+        for (const badge of nodes) {
+          badge.textContent = String(count);
+          badge.setAttribute('aria-label', `Заявок к обработке: ${count}`);
+          badge.hidden = count === 0;
+        }
+      }));
+    } finally { refreshing = false; }
+  }
   const nav = el(
     'nav',
     { class: 'shell-nav', id: navId, 'aria-label': 'Основная навигация' },
-    navFor(getUser()?.role).map((entry) => (entry.group ? navGroup(entry) : el('a', { href: entry.href, class: 'shell-nav-link' }, [navIcon(entry), entry.label]))),
+    navFor(getUser()?.role).map((entry) => (entry.group ? navGroup(entry) : navLink(entry))),
   );
 
   function navGroup(entry) {
@@ -40,9 +75,9 @@ export function renderShell(container, { onLogout } = {}) {
         if (open) openGroups.add(entry.group); else openGroups.delete(entry.group);
         saveOpenGroups(openGroups);
       },
-    }, [navIcon(entry), entry.group, chevron]);
+    }, [navIcon(entry), entry.group, entry.gateOnly ? countBadge('/gate-access') : null, chevron]);
     const panel = el('div', { class: 'shell-nav-sub', id: panelId },
-      entry.items.map((item) => el('a', { href: item.href, class: 'shell-nav-link' }, [navIcon(item), item.label])));
+      entry.items.map(navLink));
     const group = { entry, toggle, panel };
     setGroupOpen(group, openGroups.has(entry.group));
     groups.push(group);
@@ -119,6 +154,11 @@ export function renderShell(container, { onLogout } = {}) {
 
   container.replaceChildren(shell);
   updateActiveNav(nav, groups);
+  const countTimer = badges.size ? setInterval(refreshCounts, 30_000) : null;
+  if (badges.size) {
+    document.addEventListener('visibilitychange', refreshCounts, { signal: controller.signal });
+    refreshCounts();
+  }
 
   // Роутер вызывает refreshNav() после каждого перехода (см. app.js), т.к.
   // навигация внутри приложения идёт через pushState, а не popstate.
@@ -127,8 +167,9 @@ export function renderShell(container, { onLogout } = {}) {
     refreshNav: () => {
       setNavOpen(false);
       updateActiveNav(nav, groups);
+      refreshCounts();
     },
-    cleanup: () => {},
+    cleanup: () => { controller.abort(); clearInterval(countTimer); },
   };
 }
 
