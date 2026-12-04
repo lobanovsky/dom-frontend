@@ -5,7 +5,7 @@ import { loadPageSize, savePageSize } from '../../lib/pageSize.js';
 import { createPager } from '../../ui/pager.js';
 import { openModal } from '../../ui/modal.js';
 import { renderTable } from '../../ui/table.js';
-import { catalogPath } from './catalogVehiclePicker.js';
+import { catalogPath, vehicleKindLabels, vehicleKindSelect } from './catalogVehiclePicker.js';
 
 export function gateCatalogPage(container) {
   let offset = 0;
@@ -42,6 +42,7 @@ export function gateCatalogPage(container) {
       host.replaceChildren(renderTable({ rows, emptyMessage: 'Автомобили не найдены', columns: [
         { key: 'plate_number', label: 'Госномер', primary: true, render: (row) => row.plate_number || 'Без номера' },
         { key: 'brand', label: 'Марка', render: (row) => row.brand || '—' },
+        { key: 'kind', label: 'Тип', render: (row) => vehicleKindLabels[row.kind] || vehicleKindLabels.car },
         { key: 'needs_review', label: 'Проверка', render: (row) => row.needs_review ? el('span', { class: 'badge badge-warning' }, 'Марка требует проверки') : '—' },
       ], rowActions: (row) => [el('button', { type: 'button', class: 'btn btn-sm', onclick: () => edit(row) }, 'Изменить')] }));
       pager.update({ offset, count: rows.length, limit: pageSize, hasMore: items.length > pageSize });
@@ -53,13 +54,14 @@ export function gateCatalogPage(container) {
   function edit(row) {
     const plate = el('input', { value: row.plate_number, required: true, maxlength: 24 });
     const brand = el('input', { value: row.brand, maxlength: 80, required: row.needs_review });
+    const kind = vehicleKindSelect(row.kind || 'car');
     const error = el('p', { class: 'form-error', role: 'alert' });
     const save = el('button', { type: 'submit', class: 'btn btn-primary' }, 'Сохранить');
     const form = el('form', { class: 'form', onsubmit: async (event) => {
       event.preventDefault();
       save.disabled = true;
       try {
-        await client.put(`${catalogPath}/${row.id}`, { plate_number: plate.value.trim(), brand: brand.value.trim() });
+        await client.put(`${catalogPath}/${row.id}`, { plate_number: plate.value.trim(), brand: brand.value.trim(), kind: kind.value });
         modal.close();
         load();
       } catch (e) { error.textContent = describeApiError(e).message; }
@@ -68,6 +70,7 @@ export function gateCatalogPage(container) {
       el('p', {}, 'Номер и марка обновятся во всех связанных доступах.'),
       el('label', { class: 'field' }, ['Госномер', plate]),
       el('label', { class: 'field' }, ['Марка', brand]),
+      el('label', { class: 'field' }, ['Тип транспорта', kind]),
       row.needs_review ? el('div', { class: 'row-actions' }, row.brand_candidates.map((candidate) =>
         el('button', { type: 'button', class: 'btn btn-sm', onclick: () => { brand.value = candidate; } }, candidate))) : null,
       error, save,

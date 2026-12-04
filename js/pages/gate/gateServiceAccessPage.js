@@ -47,7 +47,7 @@ export async function gateServiceAccessPage(container) {
     try {
       const vehicle = vehiclePicker.value();
       const digits=phone.value.replace(/\D/g,'');
-      await gateServiceAccessApi.create({category:category.value,name:name.value,phone:digits,vehicle_plate:vehicle.plate_number,vehicle_brand:vehicle.brand,catalog_id:vehicle.catalog_id,valid_until:validUntil.value||null,comment:comment.value,zones:[...(courtyard.checked?['courtyard']:[]),...(parking.checked?['parking']:[])]});
+      await gateServiceAccessApi.create({category:category.value,name:name.value,phone:digits,vehicle_plate:vehicle.plate_number,vehicle_brand:vehicle.brand,catalog_id:vehicle.catalog_id,vehicle_kind:vehicle.kind,valid_until:validUntil.value||null,comment:comment.value,zones:[...(courtyard.checked?['courtyard']:[]),...(parking.checked?['parking']:[])]});
       toast.success('Служебный доступ сохранён; действующие зоны не дублируются');form.reset();vehiclePicker.reset();courtyard.checked=true;await load();
     } catch(err){toast.error(describeApiError(err).message)} finally{save.disabled=false;progress.hidden=true}
   });

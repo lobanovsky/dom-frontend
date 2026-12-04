@@ -5,15 +5,24 @@ import { gateVehicleLabel } from '../../lib/gate.js';
 
 export const catalogPath = '/api/v1/gate-vehicle-catalog';
 
+export const vehicleKindLabels = { car: 'Авто', motorcycle: 'Мотоцикл', foreign_car: 'Иностранное авто' };
+
+export function vehicleKindSelect(value = 'car') {
+  return el('select', { 'aria-label': 'Тип транспорта' }, Object.entries(vehicleKindLabels).map(([kind, label]) =>
+    el('option', { value: kind, selected: kind === value }, label)));
+}
+
 export function catalogVehiclePicker(vehicle = {}) {
   const plate = el('input', { maxlength: 24, placeholder: 'Госномер', 'aria-label': 'Госномер', value: vehicle.plate_number || '' });
   const brand = el('input', { maxlength: 80, placeholder: 'Марка / модель', 'aria-label': 'Марка / модель', value: vehicle.brand || '', readonly: Boolean(vehicle.catalog_id) });
   const result = el('div', { class: 'gate-catalog-result', 'aria-live': 'polite' });
   let selected = vehicle.catalog_id || 0;
+  const kind = vehicleKindSelect(vehicle.kind || 'car');
+  kind.disabled = Boolean(selected);
   let serial = 0;
   const search = el('button', { type: 'button', class: 'btn btn-sm', onclick: lookup }, 'Найти авто');
   const element = el('fieldset', { class: 'gate-catalog-picker' }, [el('legend', {}, 'Автомобиль'),
-    el('div', { class: 'gate-catalog-picker-fields' }, [plate, search]), result, brand,
+    el('div', { class: 'gate-catalog-picker-fields' }, [plate, search]), result, brand, el('label', { class: 'field' }, ['Тип транспорта', kind]),
   ]);
   if (selected) result.textContent = vehicle.needs_review ? 'Марка требует проверки' : 'Выбран автомобиль из каталога';
 
@@ -21,6 +30,8 @@ export function catalogVehiclePicker(vehicle = {}) {
     serial++;
     selected = 0;
     brand.readOnly = false;
+    kind.disabled = false;
+    kind.value = 'car';
     brand.value = '';
     result.replaceChildren();
     plate.setCustomValidity(plate.value.trim() ? 'Найдите госномер в каталоге и подтвердите выбор.' : '');
@@ -43,6 +54,8 @@ export function catalogVehiclePicker(vehicle = {}) {
             plate.value = match.plate_number;
             brand.value = match.brand;
             brand.readOnly = true;
+            kind.value = match.kind || 'car';
+            kind.disabled = true;
             plate.setCustomValidity('');
             result.textContent = match.needs_review ? 'Марка требует проверки' : 'Выбран автомобиль из каталога';
           } }, 'Использовать'));
@@ -62,6 +75,6 @@ export function catalogVehiclePicker(vehicle = {}) {
   }
 
   return { element, plate, brand, reset,
-    value: () => ({ plate_number: plate.value.trim(), brand: brand.value.trim(), ...(selected ? { catalog_id: selected } : {}) }),
+    value: () => ({ plate_number: plate.value.trim(), brand: brand.value.trim(), kind: kind.value, ...(selected ? { catalog_id: selected } : {}) }),
   };
 }
