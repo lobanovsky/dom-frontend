@@ -1,3 +1,4 @@
+import { gateCatalogPage } from './pages/gate/gateCatalogPage.js';
 import { residentRequestsPage } from './pages/residentRequestsPage.js';
 import { createRouter } from './router.js';
 import { onUnauthenticated, onGlobalError, ApiError } from './api/client.js';
@@ -62,6 +63,7 @@ const routes = [
   { pattern: '/', mount: dashboardPage },
   { pattern: '/gate-access', mount: (container) => { if (canManageGate()) return gatePage(container); container.textContent = 'Недостаточно прав'; } },
   { pattern: '/gate-access/view', mount: adminOnly(gateAccessViewPage) },
+  { pattern: '/gate-access/vehicles', mount: adminOnly(gateCatalogPage) },
   { pattern: '/gate-access/service', mount: adminOnly(gateServiceAccessPage) },
   { pattern: '/resident-requests', mount: adminOnly(residentRequestsPage) },
   { pattern: '/organizations', mount: organizationsPage },

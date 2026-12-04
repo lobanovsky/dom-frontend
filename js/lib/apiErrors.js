@@ -5,6 +5,9 @@ import { ApiError } from '../api/client.js';
 // Здесь — перевод на русский и разбор на поле и текст для формы.
 
 const GATE_ERRORS = {
+  'gate: vehicle is linked to access or unavailable': 'Автомобиль связан с заявкой или доступом. Сначала уберите его из этой связи.',
+  'already exists: gate_vehicle_catalog_plate_uq': 'В каталоге уже есть автомобиль с таким госномером.',
+
   'premises_ids: select 1 to 50 properties': 'Выберите хотя бы один объект недвижимости (не более 50).',
   'vehicles: at most 10 cars are allowed': 'Можно указать не более 10 автомобилей.',
   'vehicles: car number or brand is required': 'Укажите номер или марку автомобиля.',

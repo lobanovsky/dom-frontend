@@ -1,3 +1,4 @@
+import { catalogVehiclePicker } from './catalogVehiclePicker.js';
 import { gateApi } from '../../api/resources.js';
 import { el } from '../../lib/dom.js';
 import { formatPhone, formatDate, formatDateTime } from '../../lib/format.js';
@@ -364,14 +365,11 @@ export async function gatePage(container) {
     const noCar = el('input', { type: 'checkbox', checked: r.no_personal_vehicle });
     const cars = el('div', { class: 'gate-car-rows' });
     const rows = [];
-    const refreshCars = () => rows.forEach((row) => { row.plate.disabled = noCar.checked; row.brand.disabled = noCar.checked; });
+    const refreshCars = () => rows.forEach((row) => { row.element.disabled = noCar.checked; });
     const addCar = (car = {}) => {
-      const plate = el('input', { class: 'input', maxlength: 24, placeholder: 'Номер автомобиля', value: car.plate_number || '' });
-      const brand = el('input', { class: 'input', maxlength: 80, placeholder: 'Марка автомобиля', value: car.brand || '' });
-      const row = { plate, brand };
-      rows.push(row);
-      cars.append(el('div', { class: 'gate-vehicle-detail' }, [plate, brand]));
-      refreshCars();
+      const picker = catalogVehiclePicker(car);
+      rows.push(picker);
+      cars.append(picker.element);
     };
     for (const car of gateVehicles(r)) addCar(car);
     if (!rows.length) addCar();
@@ -383,7 +381,7 @@ export async function gatePage(container) {
       if (!form.reportValidity()) return;
       submit.disabled = true;
       try {
-        await gateApi.update(r.id, { recipient_name: name.value.trim(), relation: relation.value, no_personal_vehicle: noCar.checked, vehicles: noCar.checked ? [] : rows.map(({ plate, brand }) => ({ plate_number: plate.value.trim(), brand: brand.value.trim() })).filter((car) => car.plate_number || car.brand) });
+        await gateApi.update(r.id, { recipient_name: name.value.trim(), relation: relation.value, no_personal_vehicle: noCar.checked, vehicles: noCar.checked ? [] : rows.map((car) => car.value()).filter((car) => car.plate_number || car.brand) });
         modal.close();
         await load();
       } catch (error) { message.textContent = describeApiError(error).message; }

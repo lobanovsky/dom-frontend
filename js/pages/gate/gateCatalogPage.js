@@ -1,0 +1,77 @@
+import { client } from '../../api/client.js';
+import { el } from '../../lib/dom.js';
+import { describeApiError } from '../../lib/apiErrors.js';
+import { loadPageSize, savePageSize } from '../../lib/pageSize.js';
+import { createPager } from '../../ui/pager.js';
+import { openModal } from '../../ui/modal.js';
+import { renderTable } from '../../ui/table.js';
+import { catalogPath } from './catalogVehiclePicker.js';
+
+export function gateCatalogPage(container) {
+  let offset = 0;
+  let pageSize = loadPageSize();
+  let sequence = 0;
+  const search = el('input', { type: 'search', placeholder: 'Госномер или его часть', 'aria-label': 'Поиск по госномеру' });
+  const review = el('input', { type: 'checkbox', onchange: refresh });
+  const host = el('div', {});
+  const pager = createPager({
+    pageSize,
+    onPrevious: () => { offset = Math.max(0, offset - pageSize); load(); },
+    onNext: () => { offset += pageSize; load(); },
+    onSizeChange: (size) => { pageSize = size; savePageSize(size); refresh(); },
+  });
+  const filters = el('form', { class: 'table-toolbar', onsubmit: (event) => { event.preventDefault(); refresh(); } }, [
+    el('div', { class: 'field field--search' }, search),
+    el('button', { type: 'submit', class: 'btn' }, 'Найти'),
+    el('label', {}, [review, ' Требуют проверки']),
+  ]);
+  container.replaceChildren(el('div', { class: 'page' }, [el('h1', {}, 'Автомобили'), filters, host, pager.element]));
+  load();
+
+  function refresh() { offset = 0; load(); }
+
+  async function load() {
+    const current = ++sequence;
+    pager.setLoading();
+    host.replaceChildren(el('p', { role: 'status' }, 'Загрузка…'));
+    try {
+      const { items } = await client.get(catalogPath, { query: { q: search.value.trim(), review: review.checked, limit: pageSize + 1, offset } });
+      if (current !== sequence) return;
+      if (!items.length && offset > 0) { offset = Math.max(0, offset - pageSize); return load(); }
+      const rows = items.slice(0, pageSize);
+      host.replaceChildren(renderTable({ rows, emptyMessage: 'Автомобили не найдены', columns: [
+        { key: 'plate_number', label: 'Госномер', primary: true, render: (row) => row.plate_number || 'Без номера' },
+        { key: 'brand', label: 'Марка', render: (row) => row.brand || '—' },
+        { key: 'needs_review', label: 'Проверка', render: (row) => row.needs_review ? el('span', { class: 'badge badge-warning' }, 'Марка требует проверки') : '—' },
+      ], rowActions: (row) => [el('button', { type: 'button', class: 'btn btn-sm', onclick: () => edit(row) }, 'Изменить')] }));
+      pager.update({ offset, count: rows.length, limit: pageSize, hasMore: items.length > pageSize });
+    } catch (error) {
+      if (current === sequence) host.replaceChildren(el('p', { role: 'alert' }, describeApiError(error).message));
+    }
+  }
+
+  function edit(row) {
+    const plate = el('input', { value: row.plate_number, required: true, maxlength: 24 });
+    const brand = el('input', { value: row.brand, maxlength: 80, required: row.needs_review });
+    const error = el('p', { class: 'form-error', role: 'alert' });
+    const save = el('button', { type: 'submit', class: 'btn btn-primary' }, 'Сохранить');
+    const form = el('form', { class: 'form', onsubmit: async (event) => {
+      event.preventDefault();
+      save.disabled = true;
+      try {
+        await client.put(`${catalogPath}/${row.id}`, { plate_number: plate.value.trim(), brand: brand.value.trim() });
+        modal.close();
+        load();
+      } catch (e) { error.textContent = describeApiError(e).message; }
+      finally { save.disabled = false; }
+    } }, [
+      el('p', {}, 'Номер и марка обновятся во всех связанных доступах.'),
+      el('label', { class: 'field' }, ['Госномер', plate]),
+      el('label', { class: 'field' }, ['Марка', brand]),
+      row.needs_review ? el('div', { class: 'row-actions' }, row.brand_candidates.map((candidate) =>
+        el('button', { type: 'button', class: 'btn btn-sm', onclick: () => { brand.value = candidate; } }, candidate))) : null,
+      error, save,
+    ]);
+    const modal = openModal({ title: 'Автомобиль', content: form });
+  }
+}

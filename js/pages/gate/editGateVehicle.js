@@ -24,8 +24,9 @@ export function editGateVehicle(vehicle, refreshed) {
     } catch (error) { message.textContent = describeApiError(error).message; save.disabled = false; }
   } }, [el('label', { class: 'field' }, ['Государственный номер', plate]), el('label', { class: 'field' }, ['Марка автомобиля', brand]), message, save]);
   modal = openModal({ title: 'Автомобиль собственника', content: form });
+  form.prepend(el('p', {}, 'Номер и марка обновятся во всех связанных доступах.'));
   const remove = el('button', { type: 'button', class: 'btn btn-danger', onclick: async () => {
-    const confirmed = await confirmDialog({ title: 'Удалить автомобиль из реестра', message: `Автомобиль ${vehicle.plate_number} будет удалён из реестра и связанных заявок.`, confirmLabel: 'Удалить', danger: true });
+    const confirmed = await confirmDialog({ title: 'Удалить автомобиль из реестра', message: `Автомобиль ${vehicle.plate_number} будет убран из списка собственника, если он не связан с заявками.`, confirmLabel: 'Удалить', danger: true });
     if (!confirmed) return;
     remove.disabled = true;
     try { await gateApi.deleteVehicle(vehicle.id); modal.close(); toast.success('Автомобиль удалён из реестра.'); await refreshed(); }

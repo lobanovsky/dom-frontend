@@ -1,3 +1,4 @@
+import { catalogVehiclePicker } from './catalogVehiclePicker.js';
 import { gateServiceAccessApi } from '../../api/resources.js';
 import { el } from '../../lib/dom.js';
 import { describeApiError } from '../../lib/apiErrors.js';
@@ -18,8 +19,7 @@ export async function gateServiceAccessPage(container) {
   const name=el('input',{required:true,maxlength:120,placeholder:'Например, электрик или трактор'});
   const phone=el('input',{required:true,type:'tel',inputmode:'numeric',autocomplete:'tel',maxlength:16,placeholder:'+7 900 000 00 00'});
   bindGatePhoneInput(phone);
-  const plate=el('input',{maxlength:24,placeholder:'Номер автомобиля'});
-  const brand=el('input',{maxlength:80,placeholder:'Марка / модель'});
+  const vehiclePicker = catalogVehiclePicker();
   const validUntil=el('input',{type:'date'});
   const comment=el('input',{maxlength:1000,placeholder:'Комментарий (необязательно)'});
   const courtyard=el('input',{type:'checkbox',checked:true});
@@ -33,7 +33,7 @@ export async function gateServiceAccessPage(container) {
     el('label',{},['Кому / описание',name]),el('label',{},['Комментарий',comment]),
   ]);
   const rightColumn=el('div',{class:'service-access-form-column'},[
-    el('label',{},['Автомобиль',plate]),el('label',{},['Марка',brand]),
+    vehiclePicker.element,
     el('label',{},['Действует до (необязательно)',validUntil]),
   ]);
   form.replaceChildren(
@@ -45,9 +45,10 @@ export async function gateServiceAccessPage(container) {
   form.addEventListener('submit',async(e)=>{
     e.preventDefault();save.disabled=true;progress.hidden=false;
     try {
+      const vehicle = vehiclePicker.value();
       const digits=phone.value.replace(/\D/g,'');
-      await gateServiceAccessApi.create({category:category.value,name:name.value,phone:digits,vehicle_plate:plate.value,vehicle_brand:brand.value,valid_until:validUntil.value||null,comment:comment.value,zones:[...(courtyard.checked?['courtyard']:[]),...(parking.checked?['parking']:[])]});
-      toast.success('Служебный доступ сохранён; действующие зоны не дублируются');form.reset();courtyard.checked=true;await load();
+      await gateServiceAccessApi.create({category:category.value,name:name.value,phone:digits,vehicle_plate:vehicle.plate_number,vehicle_brand:vehicle.brand,catalog_id:vehicle.catalog_id,valid_until:validUntil.value||null,comment:comment.value,zones:[...(courtyard.checked?['courtyard']:[]),...(parking.checked?['parking']:[])]});
+      toast.success('Служебный доступ сохранён; действующие зоны не дублируются');form.reset();vehiclePicker.reset();courtyard.checked=true;await load();
     } catch(err){toast.error(describeApiError(err).message)} finally{save.disabled=false;progress.hidden=true}
   });
   await load();

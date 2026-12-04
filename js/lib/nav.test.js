@@ -56,7 +56,7 @@ test('viewer menu hides admin-only pages, admin sees all', () => {
   for (const label of ['Должники', 'Вода и водоотведение', 'Электроэнергия']) {
     assert.ok(labels('viewer').includes(label), label);
   }
-  assert.deepEqual(ADMIN_ONLY_PATHS.sort(), ['/gate-access/service', '/gate-access/view', '/payment-rules', '/resident-requests', '/users']);
+  assert.deepEqual(ADMIN_ONLY_PATHS.sort(), ['/gate-access/service', '/gate-access/vehicles', '/gate-access/view', '/payment-rules', '/resident-requests', '/users']);
 });
 
 

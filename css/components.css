@@ -1768,3 +1768,9 @@ a.account-link:hover { text-decoration: underline; }
 .request-description h3 { margin: 0 0 var(--space-2); }
 .request-description p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .request-status-history { margin-top: var(--space-4); }
+
+.gate-edit-car { grid-template-columns: minmax(0, 1fr) auto; }
+.gate-catalog-picker { min-width: 0; display: grid; gap: 8px; }
+.gate-catalog-picker-fields, .gate-catalog-result { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.gate-catalog-picker-fields input { flex: 1 1 140px; min-width: 0; }
+.gate-catalog-result:empty { display: none; }

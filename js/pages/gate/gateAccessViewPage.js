@@ -1,3 +1,4 @@
+import { catalogVehiclePicker } from './catalogVehiclePicker.js';
 import { buildingsApi, gateApi, personsApi, premisesApi } from '../../api/resources.js';
 import { el } from '../../lib/dom.js';
 import { copyPhoneCell } from '../../ui/copyPhone.js';
@@ -382,13 +383,12 @@ export async function gateAccessViewPage(container) {
     const noCar=el('input',{type:'checkbox',checked:!!sourceAccess?.no_personal_vehicle});
     const cars=el('div',{class:'gate-edit-cars'});
     const rows=[];
-    const sync=()=>rows.forEach((car)=>{car.plate.disabled=noCar.checked;car.brand.disabled=noCar.checked;car.remove.disabled=noCar.checked;});
+    const sync=()=>rows.forEach((car)=>{car.element.disabled=noCar.checked;car.remove.disabled=noCar.checked;});
     const addCar=(vehicle={})=>{
-      const plate=el('input',{maxlength:24,placeholder:'Номер автомобиля',value:vehicle.plate_number||''});
-      const brand=el('input',{maxlength:80,placeholder:'Марка автомобиля',value:vehicle.brand||''});
+      const picker = catalogVehiclePicker(vehicle);
       let line;
       const remove=el('button',{type:'button',class:'btn btn-sm',onclick:()=>{rows.splice(rows.indexOf(car),1);line.remove();sync();}},'Удалить');
-      const car={plate,brand,remove};line=el('div',{class:'gate-edit-car'},[plate,brand,remove]);rows.push(car);cars.append(line);sync();
+      const car={...picker,remove};line=el('div',{class:'gate-edit-car'},[picker.element,remove]);rows.push(car);cars.append(line);sync();
     };
     if(copying) {
       for(const car of gateVehicles(sourceAccess))addCar(car);
@@ -428,7 +428,7 @@ export async function gateAccessViewPage(container) {
     const form=el('form',{class:'form',onsubmit:async(event)=>{
       event.preventDefault();if(!form.reportValidity())return;save.disabled=true;syncProgress.hidden=false;
       try{
-        const vehicles=noCar.checked?[]:rows.map(({plate,brand})=>({plate_number:plate.value.trim(),brand:brand.value.trim()})).filter((car)=>car.plate_number||car.brand);
+        const vehicles=noCar.checked?[]:rows.map((car) => car.value()).filter((car)=>car.plate_number||car.brand);
         const target=copying?parkingPremises.find((item)=>String(item.id)===targetParking.value):premise;
         if(!target)throw new Error('Выберите машиноместо');
         const body=copying?{
@@ -478,14 +478,13 @@ export async function gateAccessViewPage(container) {
     const noCar=el('input',{type:'checkbox',checked:!!row.no_personal_vehicle});
     const cars=el('div',{class:'gate-edit-cars'});
     const rows=[];
-    const sync=()=>rows.forEach((car)=>{car.plate.disabled=noCar.checked;car.brand.disabled=noCar.checked;car.remove.disabled=noCar.checked;});
+    const sync=()=>rows.forEach((car)=>{car.element.disabled=noCar.checked;car.remove.disabled=noCar.checked;});
     const addCar=(vehicle={})=>{
-      const plate=el('input',{maxlength:24,placeholder:'Номер автомобиля',value:vehicle.plate_number||''});
-      const brand=el('input',{maxlength:80,placeholder:'Марка автомобиля',value:vehicle.brand||''});
+      const picker = catalogVehiclePicker(vehicle);
       let line;
       const remove=el('button',{type:'button',class:'btn btn-sm',onclick:()=>{rows.splice(rows.indexOf(car),1);line.remove();sync();}},'Удалить');
-      const car={plate,brand,remove};
-      line=el('div',{class:'gate-edit-car'},[plate,brand,remove]);
+      const car={...picker,remove};
+      line=el('div',{class:'gate-edit-car'},[picker.element,remove]);
       rows.push(car);cars.append(line);sync();
     };
     for(const car of gateVehicles(row))addCar(car);
@@ -497,7 +496,7 @@ export async function gateAccessViewPage(container) {
     const form=el('form',{class:'form',onsubmit:async(event)=>{
       event.preventDefault();if(!form.reportValidity())return;save.disabled=true;
       try{
-        await gateApi.update(row.id,{recipient_name:name.value.trim(),relation:relation.value,no_personal_vehicle:noCar.checked,vehicles:noCar.checked?[]:rows.map(({plate,brand})=>({plate_number:plate.value.trim(),brand:brand.value.trim()})).filter((car)=>car.plate_number||car.brand)});
+        await gateApi.update(row.id,{recipient_name:name.value.trim(),relation:relation.value,no_personal_vehicle:noCar.checked,vehicles:noCar.checked?[]:rows.map((car) => car.value()).filter((car)=>car.plate_number||car.brand)});
         modal.close();await loadActiveAccesses();selectPremises(premise);
       }catch(error){message.textContent=describeApiError(error).message;}finally{save.disabled=false;}
     }},[
