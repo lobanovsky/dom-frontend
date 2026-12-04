@@ -74,6 +74,9 @@ export async function gateAccessViewPage(container) {
   const lookupPhone = el('input',{type:'tel',inputmode:'numeric',autocomplete:'tel',maxlength:16,placeholder:'+7 900 000 00 00','aria-label':'Телефон для поиска'});
   bindGatePhoneInput(lookupPhone);
   const lookupRecipient = el('input',{type:'search',autocomplete:'name',placeholder:'ФИО получателя','aria-label':'ФИО для поиска',maxlength:120});
+  const lookupVehicle = el('input', { type: 'search', required: true, maxlength: 24,
+    placeholder: 'Госномер или его часть', 'aria-label': 'Госномер для поиска' });
+  let lookupSequence = 0;
   const lookupResults = el('div',{class:'gate-phone-lookup-results','aria-live':'polite'});
   const lookupForm = el('div',{class:'gate-phone-lookup'},[
     el('div',{class:'gate-phone-lookup-fields'},[
@@ -84,6 +87,10 @@ export async function gateAccessViewPage(container) {
       el('form',{class:'gate-phone-lookup-field',onsubmit:searchRecipient},[
         lookupRecipient,
         el('button',{type:'submit',class:'btn btn-primary'},'Найти по ФИО'),
+      ]),
+      el('form', { class: 'gate-phone-lookup-field', onsubmit: searchVehicle }, [
+        lookupVehicle,
+        el('button', { type: 'submit', class: 'btn btn-primary' }, 'Найти авто'),
       ]),
     ]),
     el('span',{class:'field-help'},'Поиск по активным доступам и заявкам в данных Dom; устройства ELDES напрямую не опрашиваются.'),
@@ -115,10 +122,19 @@ export async function gateAccessViewPage(container) {
     await runLookup(() => gateApi.lookupRecipient(lookupRecipient.value.trim()), `По ФИО «${lookupRecipient.value.trim()}» доступы не найдены.`);
   }
 
-  async function runLookup(request, emptyMessage) {
+  async function searchVehicle(event) {
+    event.preventDefault();
+    const part = lookupVehicle.value.trim();
+    if (!part) return;
+    await runLookup(() => gateApi.lookupVehicle(part), `По госномеру «${part}» доступы не найдены.`, true);
+  }
+
+  async function runLookup(request, emptyMessage, showVehicle = false) {
+    const current = ++lookupSequence;
     lookupResults.replaceChildren(el('p',{class:'muted'},'Ищем…'));
     try {
       const {items=[]}=await request();
+      if (current !== lookupSequence) return;
       if(!items.length) {
         lookupResults.replaceChildren(el('p',{class:'muted'},emptyMessage));
         return;
@@ -130,8 +146,9 @@ export async function gateAccessViewPage(container) {
       }[item.status]||item.status);
       const deviceLabel=(item)=>item.status==='revoke_requested'||item.status==='revoke_pending'?'Возможно, ещё есть на устройстве':item.on_device?'Есть':'Ещё не выдан';
       lookupResults.replaceChildren(el('p',{class:'field-help'},`Найдено оснований: ${items.length}`),el('div',{class:'data-table-wrap'},el('table',{class:'data-table'},[
-        el('thead',{},el('tr',{},['Зона','Основание','ФИО / имя','Статус в Dom','Устройство'].map((label)=>el('th',{},label)))),
+        el('thead',{},el('tr',{},[...(showVehicle ? ['Автомобиль'] : []), 'Зона','Основание','ФИО / имя','Статус в Dom','Устройство'].map((label)=>el('th',{},label)))),
         el('tbody',{},items.map((item)=>el('tr',{},[
+          showVehicle ? el('td', {}, gateVehicleLabel(item)) : null,
           el('td',{},item.zone==='parking'?'Паркинг':'Двор'),
           el('td',{},item.source==='service'?'Служебный доступ':el('button',{type:'button',class:'gate-phone-lookup-link',onclick:()=>openLookupPremise(item)},item.location)),
           el('td',{},item.name||'—'),
@@ -140,7 +157,7 @@ export async function gateAccessViewPage(container) {
         ]))),
       ])));
     } catch(error) {
-      lookupResults.replaceChildren(el('p',{class:'form-error'},describeApiError(error).message));
+      if (current === lookupSequence) lookupResults.replaceChildren(el('p',{class:'form-error'},describeApiError(error).message));
     }
   }
 
