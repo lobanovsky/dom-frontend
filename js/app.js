@@ -66,7 +66,7 @@ const routes = [
   { pattern: '/gate-access/view', mount: (c) => canManageGate() ? gateAccessViewPage(c) : adminOnly(gateAccessViewPage)(c) },
   { pattern: '/gate-access/vehicles', mount: (c) => canManageGate() ? gateCatalogPage(c) : adminOnly(gateCatalogPage)(c) },
   { pattern: '/gate-access/service', mount: (c) => canManageGate() ? gateServiceAccessPage(c) : adminOnly(gateServiceAccessPage)(c) },
-  { pattern: '/resident-requests', mount: adminOnly(residentRequestsPage) },
+  { pattern: '/resident-requests', mount: (c) => canManageGate() ? residentRequestsPage(c) : adminOnly(residentRequestsPage)(c) },
   { pattern: '/organizations', mount: organizationsPage },
   { pattern: '/legal-entities', mount: legalEntitiesPage },
   { pattern: '/persons', mount: personsPage },

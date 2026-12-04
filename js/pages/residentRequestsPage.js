@@ -1,3 +1,4 @@
+import { canManageGate, isAdmin } from '../lib/permissions.js';
 import { definitionList } from './common.js';
 import { el } from '../lib/dom.js';
 import { client } from '../api/client.js';
@@ -22,6 +23,7 @@ const places = (r) => el('div', {}, (r.properties ?? [r]).map((p) =>
 const option = (value, label) => el('option', { value }, label);
 
 export async function residentRequestsPage(container) {
+  const editable = canManageGate();
   let offset = 0;
   let pageSize = loadPageSize();
   const pager = createPager({
@@ -54,6 +56,11 @@ export async function residentRequestsPage(container) {
 
   async function loadBuildings() {
     try {
+      if (!isAdmin()) {
+        const { items } = await client.get('/api/v1/gate-access/scheme/buildings');
+        building.append(...items.map((b) => option(b.id, b.address)));
+        return;
+      }
       for (let start = 0; ; start += 200) {
         const { items } = await buildingsApi.list({ limit: 200, offset: start });
         building.append(...items.map((b) => option(b.id, b.name || b.address)));
@@ -113,7 +120,7 @@ export async function residentRequestsPage(container) {
           } finally { actions.disabled = false; }
         }
         const next = r.status === 'new' ? 'in_progress' : 'done';
-        if (['new', 'in_progress'].includes(r.status)) {
+        if (editable && ['new', 'in_progress'].includes(r.status)) {
           actions.append(
             el('button', { type: 'button', class: 'btn', onclick: () => change(next) }, r.status === 'new' ? 'Взять в работу' : 'Отметить выполненной'),
             el('button', { type: 'button', class: 'btn btn-danger-text', onclick: () => {
