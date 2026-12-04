@@ -11,7 +11,7 @@ export function gateCatalogPage(container) {
   let offset = 0;
   let pageSize = loadPageSize();
   let sequence = 0;
-  const search = el('input', { type: 'search', placeholder: 'Госномер или его часть', 'aria-label': 'Поиск по госномеру' });
+  const search = el('input', { type: 'search', placeholder: 'Госномер или марка', 'aria-label': 'Поиск по госномеру или марке' });
   const review = el('input', { type: 'checkbox', onchange: refresh });
   const host = el('div', {});
   const pager = createPager({
