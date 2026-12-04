@@ -21,7 +21,7 @@ async function writeClipboard(value) {
   if (!copied) throw new Error('Clipboard copy failed');
 }
 
-export function copyPhoneCell(phone, formatPhone) {
+export function copyPhoneCell(phone, formatPhone, openHistory) {
   const digits = String(phone ?? '').replace(/\D/g, '');
   const button = el('button', {
     type: 'button',
@@ -39,5 +39,9 @@ export function copyPhoneCell(phone, formatPhone) {
     },
   });
 
-  return el('span', { class: 'gate-phone-cell' }, [formatPhone(phone), button]);
+  const label = openHistory ? el('button', {
+    type: 'button', class: 'gate-phone-lookup-link', title: 'История проездов',
+    'aria-label': `История проездов по номеру ${formatPhone(phone)}`, onclick: openHistory,
+  }, formatPhone(phone)) : formatPhone(phone);
+  return el('span', { class: 'gate-phone-cell' }, [label, button]);
 }

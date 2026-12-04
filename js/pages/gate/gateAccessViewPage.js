@@ -1,3 +1,4 @@
+import { openPassageHistory } from './passageHistory.js';
 import { catalogVehiclePicker } from './catalogVehiclePicker.js';
 import { buildingsApi, gateApi, personsApi, premisesApi } from '../../api/resources.js';
 import { el } from '../../lib/dom.js';
@@ -276,7 +277,7 @@ export async function gateAccessViewPage(container) {
       renderTable({columns:[
         {key:'recipient_name',label:'Кому',primary:true},
         {key:'relation',label:'Тип',render:(r)=>GATE_RELATIONS[r.relation]||'—'},
-        {key:'phone',label:'Телефон',render:(r)=>copyPhoneCell(r.phone,formatPhone)},
+        {key:'phone',label:'Телефон',render:(r)=>copyPhoneCell(r.phone, formatPhone, () => openPassageHistory(r.phone, `${objectType(p.kind)} № ${p.number}`))},
         {key:'vehicle',label:'Автомобиль',render:(r)=>{
           const vehicles=gateVehicles(r);
           return vehicles.length?el('div',{class:'gate-access-vehicles'},vehicles.map((car)=>el('div',{},gateVehicleLabel(car)))):'—';
@@ -307,7 +308,7 @@ export async function gateAccessViewPage(container) {
         rows.length?renderTable({columns:[
           {key:'recipient_name',label:'Кому',primary:true},
           {key:'relation',label:'Тип',render:(r)=>GATE_RELATIONS[r.relation]||'—'},
-          {key:'phone',label:'Телефон',render:(r)=>copyPhoneCell(r.phone,formatPhone)},
+          {key:'phone',label:'Телефон',render:(r)=>copyPhoneCell(r.phone, formatPhone, () => openPassageHistory(r.phone, `${objectType(premise.kind)} № ${premise.number}`))},
           {key:'vehicle',label:'Автомобиль',render:(r)=>gateVehicles(r).map(gateVehicleLabel).join(', ')||'—'},
           {key:'status',label:'Статус',render:(r)=>statusLabel[r.effective_status]||'Отклонена'},
           {key:'review_note',label:'Причина',render:(r)=>r.review_note||'—'},
