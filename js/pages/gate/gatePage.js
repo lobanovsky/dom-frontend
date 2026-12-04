@@ -1,3 +1,4 @@
+import { openPassageHistory } from './passageHistory.js';
 import { catalogVehiclePicker } from './catalogVehiclePicker.js';
 import { gateApi } from '../../api/resources.js';
 import { el } from '../../lib/dom.js';
@@ -168,7 +169,7 @@ export async function gatePage(container) {
                   el('p', { class: 'muted' }, GATE_RELATIONS[r.relation]),
                 ]),
             },
-            { key: 'phone', label: 'Телефон', render: (r) => copyPhoneCell(r.phone, formatPhone) },
+            { key: 'phone', label: 'Телефон', render: (r) => copyPhoneCell(r.phone, formatPhone, () => openPassageHistory(r.phone, `Заявка № ${r.group_id || r.id}`)) },
             { key: 'zone', label: 'Куда', render: (r) => gateZoneLabel(r) },
             {
               key: 'premises_number',
@@ -223,7 +224,7 @@ export async function gatePage(container) {
     const history = el('div', {}, 'Загрузка истории…');
     const actions = [];
     let detailModal;
-    if (r.status === 'pending') {
+    if (isAdmin() && r.status === 'pending') {
       if (r.effective_status === 'pending') {
         const approveButton = el('button', {
           class: 'btn btn-primary',
@@ -234,7 +235,7 @@ export async function gatePage(container) {
       }
       actions.push(el('button', { class: 'btn', type: 'button', onclick: () => decide(r, 'reject') }, 'Отклонить'));
     }
-    if (r.status === 'approved')
+    if (isAdmin() && r.status === 'approved')
       actions.push(
         el('button', { class: 'btn', type: 'button', onclick: () => decide(r, 'revoke') }, 'Отозвать доступ'),
       );
@@ -262,7 +263,7 @@ export async function gatePage(container) {
           section('Получатель доступа', [
             el('strong', { class: 'gate-recipient-name' }, r.recipient_name),
             facts([
-              ['Телефон', el('a', { href: `tel:+${r.phone}`, class: 'gate-detail-phone' }, formatPhone(r.phone))],
+              ['Телефон', copyPhoneCell(r.phone, formatPhone, () => openPassageHistory(r.phone, `Заявка № ${r.group_id || r.id}`))],
               ['Кто пользуется', GATE_RELATIONS[r.relation]],
             ]),
           ]),

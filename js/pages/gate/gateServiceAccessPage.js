@@ -1,3 +1,4 @@
+import { isAdmin } from '../../lib/permissions.js';
 import { catalogVehiclePicker } from './catalogVehiclePicker.js';
 import { gateServiceAccessApi } from '../../api/resources.js';
 import { el } from '../../lib/dom.js';
@@ -15,6 +16,7 @@ const categoryNames = {staff:'Сотрудник ТСН',contractor:'Подря�
 const statusNames = {active:'Активен',revoke_pending:'Ожидает удаления из ELDES',revoked:'Отозван',expired:'Срок истёк'};
 
 export async function gateServiceAccessPage(container) {
+  const editable = isAdmin();
   const form = el('form',{class:'card service-access-form'});
   const category=el('select',{},Object.entries(categoryNames).map(([value,label])=>el('option',{value},label)));
   const name=el('input',{required:true,maxlength:120,placeholder:'Например, электрик или трактор'});
@@ -42,7 +44,7 @@ export async function gateServiceAccessPage(container) {
     el('fieldset',{},[el('legend',{},'Зоны доступа'),el('label',{},[courtyard,' Двор']),el('label',{},[parking,' Паркинг'])]),save,
   );
   const list=el('div',{class:'crud-table'},el('p',{class:'muted'},'Загрузка…'));
-  container.replaceChildren(el('div',{class:'page'},[el('h1',{},'Служебные доступы'),el('p',{class:'muted'},'Доступы сотрудников ТСН, подрядчиков и спецтехники без привязки к квартире или машиноместу. При выборе обеих зон они закрываются независимо.'),form,el('h2',{},'Текущие и закрытые доступы'),list]),progress);
+  container.replaceChildren(el('div',{class:'page'},[el('h1',{},'Служебные доступы'),el('p',{class:'muted'},'Доступы сотрудников ТСН, подрядчиков и спецтехники без привязки к квартире или машиноместу. При выборе обеих зон они закрываются независимо.'),editable ? form : null,el('h2',{},'Текущие и закрытые доступы'),list]),progress);
   form.addEventListener('submit',async(e)=>{
     e.preventDefault();save.disabled=true;progress.hidden=false;
     try {
@@ -66,7 +68,7 @@ export async function gateServiceAccessPage(container) {
           el('td',{},el('span',{class:'service-access-zone-badge'},[el('span',{'aria-hidden':'true'},zoneIcons[zone.zone]||''),zoneNames[zone.zone]||zone.zone])),
           el('td',{},[statusNames[zone.status]||zone.status,zone.sync_error?el('div',{class:'form-error'},zone.sync_error):null].filter(Boolean)),
           el('td',{},item.valid_until?formatDate(item.valid_until):'Без срока'),
-          el('td',{},zone.status==='active'?el('button',{class:'btn btn-small',type:'button',onclick:async()=>{
+          el('td',{},editable && zone.status==='active'?el('button',{class:'btn btn-small',type:'button',onclick:async()=>{
             if(!await confirmDialog({title:'Отозвать служебный доступ',message:`Закрыть доступ во зону «${zoneNames[zone.zone]}» для ${item.name}?`,confirmLabel:'Отозвать',danger:true}))return;
             progress.hidden=false;
             try{await gateServiceAccessApi.revoke(item.id,zone.zone);toast.success('Доступ закрыт');await load()}

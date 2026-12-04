@@ -59,8 +59,10 @@ export const NAV = [
 export const ADMIN_ONLY_PATHS = NAV.flatMap((n) => (n.group ? n.items : [n])).filter((n) => n.adminOnly).map((n) => n.href);
 
 // Меню для роли: пункты «только админу» скрыты, пустые группы убираются.
+export const GUARD_PATHS = new Set(['/gate-access', '/gate-access/view', '/gate-access/service', '/gate-access/vehicles']);
+
 export function navFor(role) {
-  const visible = (item) => role === 'guard' ? item.href === '/gate-access' : !item.adminOnly || role === 'admin';
+  const visible = (item) => role === 'guard' ? GUARD_PATHS.has(item.href) : !item.adminOnly || role === 'admin';
   return NAV.map((n) => (n.group ? { ...n, items: n.items.filter(visible) } : n)).filter((n) => (n.group ? n.items.length > 0 && (!n.gateOnly || role === 'admin' || role === 'guard') : visible(n)));
 }
 

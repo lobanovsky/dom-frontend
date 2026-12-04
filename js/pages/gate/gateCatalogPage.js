@@ -1,3 +1,4 @@
+import { isAdmin } from '../../lib/permissions.js';
 import { client } from '../../api/client.js';
 import { el } from '../../lib/dom.js';
 import { describeApiError } from '../../lib/apiErrors.js';
@@ -8,6 +9,7 @@ import { renderTable } from '../../ui/table.js';
 import { catalogPath, vehicleKindLabels, vehicleKindSelect } from './catalogVehiclePicker.js';
 
 export function gateCatalogPage(container) {
+  const editable = isAdmin();
   let offset = 0;
   let pageSize = loadPageSize();
   let sequence = 0;
@@ -23,7 +25,7 @@ export function gateCatalogPage(container) {
   const filters = el('form', { class: 'table-toolbar', onsubmit: (event) => { event.preventDefault(); refresh(); } }, [
     el('div', { class: 'field field--search' }, search),
     el('button', { type: 'submit', class: 'btn' }, 'Найти'),
-    el('label', {}, [review, ' Требуют проверки']),
+    editable ? el('label', {}, [review, ' Требуют проверки']) : null,
   ]);
   container.replaceChildren(el('div', { class: 'page' }, [el('h1', {}, 'Автомобили'), filters, host, pager.element]));
   load();
@@ -43,8 +45,8 @@ export function gateCatalogPage(container) {
         { key: 'plate_number', label: 'Госномер', primary: true, render: (row) => row.plate_number || 'Без номера' },
         { key: 'brand', label: 'Марка', render: (row) => row.brand || '—' },
         { key: 'kind', label: 'Тип', render: (row) => vehicleKindLabels[row.kind] || vehicleKindLabels.car },
-        { key: 'needs_review', label: 'Проверка', render: (row) => row.needs_review ? el('span', { class: 'badge badge-warning' }, 'Марка требует проверки') : '—' },
-      ], rowActions: (row) => [el('button', { type: 'button', class: 'btn btn-sm', onclick: () => edit(row) }, 'Изменить')] }));
+        ...(editable ? [{ key: 'needs_review', label: 'Проверка', render: (row) => row.needs_review ? el('span', { class: 'badge badge-warning' }, 'Марка требует проверки') : '—' }] : []),
+      ], rowActions: editable ? (row) => [el('button', { type: 'button', class: 'btn btn-sm', onclick: () => edit(row) }, 'Изменить')] : null }));
       pager.update({ offset, count: rows.length, limit: pageSize, hasMore: items.length > pageSize });
     } catch (error) {
       if (current === sequence) host.replaceChildren(el('p', { role: 'alert' }, describeApiError(error).message));

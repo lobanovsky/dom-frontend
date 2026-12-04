@@ -1,6 +1,6 @@
 import { getUser } from '../state/session.js';
 
-// Роли совпадают с бэкендом: admin — всё, viewer — просмотр, guard — только заявки на въезд.
+// Роли совпадают с бэкендом: admin — всё, viewer — просмотр, guard — просмотр доступа и заявок.
 export const ROLES = { admin: 'Администратор', viewer: 'Просмотр', guard: 'Охрана' };
 
 export const roleLabel = (role) => ROLES[role] ?? role;

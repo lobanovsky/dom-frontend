@@ -62,7 +62,7 @@ test('viewer menu hides admin-only pages, admin sees all', () => {
 
 test('охрана видит только въезд, просмотр не видит персональные заявки', () => {
  const labels = (role) => navFor(role).flatMap((n) => (n.group ? n.items : [n]));
- assert.deepEqual(labels('guard').map((n) => n.href), ['/gate-access']);
+ assert.deepEqual(labels('guard').map((n) => n.href), ['/gate-access', '/gate-access/view', '/gate-access/service', '/gate-access/vehicles']);
  assert.ok(!labels('viewer').some((n) => n.href === '/gate-access'));
  assert.ok(labels('admin').some((n) => n.href === '/gate-access'));
  assert.ok(labels('admin').some((n) => n.href === '/gate-access/view'));

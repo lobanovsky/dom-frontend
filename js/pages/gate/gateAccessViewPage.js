@@ -1,3 +1,5 @@
+import { isAdmin } from '../../lib/permissions.js';
+import { client } from '../../api/client.js';
 import { openPassageHistory } from './passageHistory.js';
 import { catalogVehiclePicker } from './catalogVehiclePicker.js';
 import { buildingsApi, gateApi, personsApi, premisesApi } from '../../api/resources.js';
@@ -52,6 +54,7 @@ function personLookup(onSelect) {
 }
 
 export async function gateAccessViewPage(container) {
+  const editable = isAdmin();
   let buildings = [];
   let premises = [];
   let activeByPremises = new Map();
@@ -108,7 +111,7 @@ export async function gateAccessViewPage(container) {
     el('div', { class: 'table-toolbar' }, [
       typeSelector.element,
       el('label', { class: 'field gate-building-filter' }, ['Дом', building]),
-      download,
+      editable ? download : null,
     ]),
     el('div',{class:'gate-access-layout'},[grid,detail]),
   ]),syncProgress);
@@ -182,12 +185,15 @@ export async function gateAccessViewPage(container) {
     grid.querySelector(`[data-premises-id="${item.premises_id}"]`)?.scrollIntoView({behavior:'smooth',block:'center'});
   }
   try {
-    let offset=0;
-    while(true) {
-      const {items=[]}=await buildingsApi.list({limit:200,offset});
-      buildings.push(...items);
-      if(items.length<200) break;
-      offset+=200;
+    if (!editable) {
+      const result = await client.get('/api/v1/gate-access/scheme/buildings');
+      buildings = result.items;
+    } else {
+      for (let offset = 0; ; offset += 200) {
+        const { items } = await buildingsApi.list({ limit: 200, offset });
+        buildings.push(...items);
+        if (items.length < 200) break;
+      }
     }
     building.replaceChildren(...buildings.map((b)=>el('option',{value:b.id},b.address || `Дом ${b.id}`)));
     if (buildings.length) await loadPremises();
@@ -199,7 +205,7 @@ export async function gateAccessViewPage(container) {
     detail.replaceChildren(el('p',{class:'muted'},'Выберите помещение на схеме'));
     grid.replaceChildren(el('p',{role:'status'},'Загрузка объектов…'));
     try {
-      const {items=[]}=await premisesApi.list({kind:premisesKind,building_id:building.value,limit:200,offset:0});
+      const {items=[]}=await (editable ? premisesApi.list({kind:premisesKind,building_id:building.value,limit:200,offset:0}) : client.get('/api/v1/gate-access/scheme/premises', {query:{building_id:building.value,kind:premisesKind}}));
       premises=items.filter((p)=>!p.deleted_at).sort(numberCompare);
       if (!premises.length) { grid.replaceChildren(el('p',{class:'muted'},'В этом доме нет объектов выбранного типа')); return; }
       await loadActiveAccesses();
@@ -272,8 +278,8 @@ export async function gateAccessViewPage(container) {
     detail.replaceChildren(
       el('h2',{},`${objectType(p.kind)} ${p.number}`),
       el('p',{class:'muted'},`Этаж ${p.floor ?? 'не указан'} · ${entries.length} ${entries.length===1?'доступ':entries.length>1&&entries.length<5?'доступа':'доступов'}`),
-      ownerLine,
-      el('button',{type:'button',class:'btn btn-primary',onclick:()=>createAccess(p)},'Добавить доступ'),
+      ...(editable ? [ownerLine,
+        el('button',{type:'button',class:'btn btn-primary',onclick:()=>createAccess(p)},'Добавить доступ')] : []),
       renderTable({columns:[
         {key:'recipient_name',label:'Кому',primary:true},
         {key:'relation',label:'Тип',render:(r)=>GATE_RELATIONS[r.relation]||'—'},
@@ -284,15 +290,15 @@ export async function gateAccessViewPage(container) {
         }},
         {key:'zone',label:'Зона',render:gateZoneLabel},
         {key:'valid_until',label:'Действует до',render:(r)=>r.valid_until||'Без срока'},
-      ],rows:entries,rowActions:(r)=>[
+      ],rows:entries,rowActions:editable ? (r)=>[
         p.kind!=='parking_space'?el('button',{type:'button',class:'btn btn-sm',onclick:()=>createAccess(p,r)},'Выдать на машиноместо'):null,
         el('button',{type:'button',class:'btn btn-sm',onclick:()=>editAccess(r,p)},'Изменить'),
         el('button',{type:'button',class:'btn btn-sm btn-danger',onclick:()=>closeAccess(r,p)},'Закрыть'),
-      ].filter(Boolean),emptyMessage:'У этого объекта нет действующих доступов'}),
+      ].filter(Boolean) : null,emptyMessage:'У этого объекта нет действующих доступов'}),
       el('label',{class:'gate-rejected-toggle'},[rejectedToggle,' Показать отклонённые доступы']),
       rejectedHost,
     );
-    loadOwners(p,ownerLine);
+    if (editable) loadOwners(p,ownerLine);
     if(showRejected) renderRejectedAccesses(p,rejectedHost);
   }
 
@@ -312,10 +318,10 @@ export async function gateAccessViewPage(container) {
           {key:'vehicle',label:'Автомобиль',render:(r)=>gateVehicles(r).map(gateVehicleLabel).join(', ')||'—'},
           {key:'status',label:'Статус',render:(r)=>statusLabel[r.effective_status]||'Отклонена'},
           {key:'review_note',label:'Причина',render:(r)=>r.review_note||'—'},
-        ],rows,rowActions:(r)=>[
+        ],rows,rowActions:editable ? (r)=>[
           ['rejected','cancelled','revoked'].includes(r.status)?el('button',{type:'button',class:'btn btn-sm btn-primary',onclick:()=>restoreRejected(r,premise)},'Предоставить заново'):null,
           el('button',{type:'button',class:'btn btn-sm btn-danger',onclick:()=>deleteRejected(r,premise)},'Удалить'),
-        ].filter(Boolean),emptyMessage:'Отклонённых доступов нет'}):el('p',{class:'muted'},'Отклонённых доступов нет.'),
+        ].filter(Boolean) : null,emptyMessage:'Отклонённых доступов нет'}):el('p',{class:'muted'},'Отклонённых доступов нет.'),
       );
     } catch(error) {
       if(selected?.id===premise.id&&showRejected&&host.isConnected) host.replaceChildren(el('p',{class:'form-error'},describeApiError(error).message));

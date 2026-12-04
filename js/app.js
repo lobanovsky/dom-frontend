@@ -1,3 +1,4 @@
+import { GUARD_PATHS } from './lib/nav.js';
 import { gateCatalogPage } from './pages/gate/gateCatalogPage.js';
 import { residentRequestsPage } from './pages/residentRequestsPage.js';
 import { createRouter } from './router.js';
@@ -62,9 +63,9 @@ function adminOnly(mount) {
 const routes = [
   { pattern: '/', mount: dashboardPage },
   { pattern: '/gate-access', mount: (container) => { if (canManageGate()) return gatePage(container); container.textContent = 'Недостаточно прав'; } },
-  { pattern: '/gate-access/view', mount: adminOnly(gateAccessViewPage) },
-  { pattern: '/gate-access/vehicles', mount: adminOnly(gateCatalogPage) },
-  { pattern: '/gate-access/service', mount: adminOnly(gateServiceAccessPage) },
+  { pattern: '/gate-access/view', mount: (c) => canManageGate() ? gateAccessViewPage(c) : adminOnly(gateAccessViewPage)(c) },
+  { pattern: '/gate-access/vehicles', mount: (c) => canManageGate() ? gateCatalogPage(c) : adminOnly(gateCatalogPage)(c) },
+  { pattern: '/gate-access/service', mount: (c) => canManageGate() ? gateServiceAccessPage(c) : adminOnly(gateServiceAccessPage)(c) },
   { pattern: '/resident-requests', mount: adminOnly(residentRequestsPage) },
   { pattern: '/organizations', mount: organizationsPage },
   { pattern: '/legal-entities', mount: legalEntitiesPage },
@@ -150,11 +151,11 @@ function showShell() {
   stopRouter();
   stopShell();
   setAuthenticated(true);
-  if (isGuard() && ['/', '/login'].includes(location.pathname)) history.replaceState(null, '', '/gate-access');
+  if (isGuard() && ['/', '/login'].includes(location.pathname)) history.replaceState(null, '', '/gate-access/view');
   const { outlet, refreshNav, cleanup } = renderShell(appRoot, { onLogout: handleLoggedOut });
   shellCleanup = cleanup;
   router = createRouter(routes.map((route) => ({ ...route, mount: (container, ...args) => {
-    if (isGuard() && route.pattern !== '/gate-access') { container.replaceChildren(el('p', {}, 'Охране доступен только раздел «Заявки».')); return; }
+    if (isGuard() && !GUARD_PATHS.has(route.pattern)) { container.replaceChildren(el('p', {}, 'Недостаточно прав для этой страницы.')); return; }
     return route.mount(container, ...args);
   } })), outlet, { afterRender: refreshNav });
   router.notFound((c) => {
