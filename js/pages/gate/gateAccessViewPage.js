@@ -62,7 +62,7 @@ export async function gateAccessViewPage(container) {
   const today = todayIso();
   let selected = null;
   let showRejected = false;
-  let premisesKind = 'apartment';
+  let premisesKind = '';
   const typeSelector = radioFilter({
     label: 'Вид помещения',
     options: selectorKinds.map(([value, label]) => ({ value, label })),
@@ -205,8 +205,20 @@ export async function gateAccessViewPage(container) {
     detail.replaceChildren(el('p',{class:'muted'},'Выберите помещение на схеме'));
     grid.replaceChildren(el('p',{role:'status'},'Загрузка объектов…'));
     try {
-      const {items=[]}=await (editable ? premisesApi.list({kind:premisesKind,building_id:building.value,limit:200,offset:0}) : client.get('/api/v1/gate-access/scheme/premises', {query:{building_id:building.value,kind:premisesKind}}));
-      premises=items.filter((p)=>!p.deleted_at).sort(numberCompare);
+      const query = { kind: premisesKind, building_id: building.value };
+      const items = [];
+      if (editable) {
+        const limit = 200;
+        for (let offset = 0; ; offset += limit) {
+          const { items: page } = await premisesApi.list({ ...query, limit, offset });
+          items.push(...page);
+          if (page.length < limit) break;
+        }
+      } else {
+        const result = await client.get('/api/v1/gate-access/scheme/premises', { query });
+        items.push(...result.items);
+      }
+      premises=items.filter((p)=>!p.deleted_at && kinds.some(([kind])=>kind===p.kind)).sort(numberCompare);
       if (!premises.length) { grid.replaceChildren(el('p',{class:'muted'},'В этом доме нет объектов выбранного типа')); return; }
       await loadActiveAccesses();
       renderGrid();
@@ -243,14 +255,14 @@ export async function gateAccessViewPage(container) {
   function renderGrid() {
     const floors=new Map();
     for(const p of premises) {
-      const key=p.floor == null ? 'unknown' : String(p.floor);
+      const key=p.floor == null ? 'unknown' : String(p.kind==='parking_space' ? parkingLevel(p.floor) : p.floor);
       if(!floors.has(key)) floors.set(key,[]);
       floors.get(key).push(p);
     }
-    const floorOrder=(a,b)=>a==='unknown'?1:b==='unknown'?-1:premisesKind==='parking_space'?parkingLevel(b)-parkingLevel(a):Number(b)-Number(a);
+    const floorOrder=(a,b)=>a==='unknown'?1:b==='unknown'?-1:Number(b)-Number(a);
     const groups=[...floors].sort(([a],[b])=>floorOrder(a,b));
     grid.replaceChildren(...groups.map(([floor,items])=>el('section',{class:'gate-floor'},[
-          el('h2',{},floor==='unknown'?'—':premisesKind==='parking_space'?parkingLevel(floor):floor),
+          el('h2',{},floor==='unknown'?'—':floor),
       el('div',{class:'gate-floor-cells'},items.map((p)=>{
         const accesses=activeByPremises.get(p.id)||[];
         const count=accesses.length;
