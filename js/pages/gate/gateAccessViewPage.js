@@ -290,7 +290,8 @@ export async function gateAccessViewPage(container) {
     detail.replaceChildren(
       el('h2',{},`${objectType(p.kind)} ${p.number}`),
       el('p',{class:'muted'},`Этаж ${p.floor ?? 'не указан'} · ${entries.length} ${entries.length===1?'доступ':entries.length>1&&entries.length<5?'доступа':'доступов'}`),
-      ...(editable ? [ownerLine,
+      ownerLine,
+      ...(editable ? [
         el('button',{type:'button',class:'btn btn-primary',onclick:()=>createAccess(p)},'Добавить доступ')] : []),
       renderTable({columns:[
         {key:'recipient_name',label:'Кому',primary:true},
@@ -310,7 +311,7 @@ export async function gateAccessViewPage(container) {
       el('label',{class:'gate-rejected-toggle'},[rejectedToggle,' Показать отклонённые доступы']),
       rejectedHost,
     );
-    if (editable) loadOwners(p,ownerLine);
+    loadOwners(p,ownerLine);
     if(showRejected) renderRejectedAccesses(p,rejectedHost);
   }
 
@@ -374,9 +375,10 @@ export async function gateAccessViewPage(container) {
   async function loadOwners(p,line) {
     try {
       if(!ownersByPremises.has(p.id)) {
-        ownersByPremises.set(p.id,premisesApi.ownerships(p.id).then(({items=[]})=>items
+        ownersByPremises.set(p.id, editable ? premisesApi.ownerships(p.id).then(({items=[]})=>items
           .filter((owner)=>isActiveOn(owner.valid_from,owner.valid_to,today))
-          .map((owner)=>owner.owner_name).filter(Boolean)));
+          .map((owner)=>owner.owner_name).filter(Boolean))
+          : client.get(`/api/v1/gate-access/scheme/premises/${p.id}/owners`).then(({ items }) => items));
       }
       const owners=await ownersByPremises.get(p.id);
       if(selected?.id!==p.id||!line.isConnected)return;
