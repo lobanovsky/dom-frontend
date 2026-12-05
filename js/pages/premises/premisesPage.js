@@ -497,7 +497,7 @@ export async function premisesPage(container, { id }) {
       ]) : null,
     ]),
     info,
-    ['apartment', 'parking_space'].includes(premises.kind) ? receiptSection(premises.id) : null,
+    ['apartment', 'commercial', 'parking_space'].includes(premises.kind) ? receiptSection(premises.id) : null,
     peopleSection(),
     section('Лицевые счета', 'Открыть счёт', () => accountForm(null), accountsBody, (on) => { showDeleted.accounts = on; loadAccounts(); }),
     el('section', { class: 'page-section' }, [
