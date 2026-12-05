@@ -1,3 +1,4 @@
+import { receiptSection } from './receiptSection.js';
 import { el } from '../../lib/dom.js';
 import { renderTable } from '../../ui/table.js';
 import { deletedToggle } from '../../ui/crudList.js';
@@ -496,6 +497,7 @@ export async function premisesPage(container, { id }) {
       ]) : null,
     ]),
     info,
+    ['apartment', 'parking_space'].includes(premises.kind) ? receiptSection(premises.id) : null,
     peopleSection(),
     section('Лицевые счета', 'Открыть счёт', () => accountForm(null), accountsBody, (on) => { showDeleted.accounts = on; loadAccounts(); }),
     el('section', { class: 'page-section' }, [

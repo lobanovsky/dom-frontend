@@ -39,6 +39,8 @@ export const buildingsApi = {
 };
 export const premisesApi = {
   ...resource('premises'),
+  receiptPeriods: (id) => client.get(`/api/v1/premises/${id}/receipt-periods`),
+  receipt: (id, period) => client.download(`/api/v1/premises/${id}/receipt`, { query: { period } }),
   ownerships: (id, query) => client.get(`/api/v1/premises/${id}/ownerships`, { query }),
   accounts: (id, query) => client.get(`/api/v1/premises/${id}/accounts`, { query }),
 };
