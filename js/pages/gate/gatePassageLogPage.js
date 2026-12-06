@@ -15,12 +15,20 @@ function passageLabel({ name, direction }) {
   return [name, arrow, direction].filter(Boolean).join(' ');
 }
 
+function passageWithIcon(device) {
+  const icon = device.name === 'Двор' ? '🏠' : device.name === 'Паркинг' ? '🅿️' : '';
+  return el('span', {}, [
+    icon ? el('span', { 'aria-hidden': 'true' }, icon + ' ') : null,
+    passageLabel(device),
+  ]);
+}
+
 export function gatePassageLogPage(container) {
   let offset = 0;
   let pageSize = loadPageSize();
   let sequence = 0;
   let syncing = false;
-  let deviceLabels = new Map();
+  let devicesByID = new Map();
   const date = el('input', { type: 'date', value: moscowDate.format(new Date()), required: true });
   const deviceOptions = el('div', { class: 'passage-device-options', role: 'group', 'aria-labelledby': 'passage-device-label' });
   const deviceFilter = el('div', { class: 'field', hidden: true }, [
@@ -58,7 +66,7 @@ export function gatePassageLogPage(container) {
     const excluded = new Set(deviceInputs.filter((input) => !input.checked).map((input) => input.value));
     const options = devices.map((item) => {
       const input = el('input', { type: 'checkbox', value: item.id, checked: !excluded.has(item.id) });
-      return { input, label: el('label', { class: 'field-checkbox-label' }, [input, passageLabel(item)]) };
+      return { input, label: el('label', { class: 'field-checkbox-label' }, [input, passageWithIcon(item)]) };
     });
     deviceInputs = options.map(({ input }) => input);
     if (!deviceInputs.some((input) => input.checked)) deviceInputs.forEach((input) => { input.checked = true; });
@@ -92,7 +100,7 @@ export function gatePassageLogPage(container) {
     try {
       const { failedDevices } = await client.post('/api/v1/gate-access/passage-log/sync', body, { quiet: true });
       syncStatus.textContent = failedDevices.length
-        ? `Не удалось обновить: ${failedDevices.map((id) => deviceLabels.get(id) || id).join(', ')}.`
+        ? `Не удалось обновить: ${failedDevices.map((id) => devicesByID.has(id) ? passageLabel(devicesByID.get(id)) : id).join(', ')}.`
         : 'Синхронизация завершена.';
     } catch (error) {
       syncStatus.textContent = `Синхронизация не выполнена. ${describeApiError(error).message}`;
@@ -115,7 +123,7 @@ export function gatePassageLogPage(container) {
         query: { date: date.value, device: selectedDevices(), limit: pageSize, offset },
       });
       if (current !== sequence) return;
-      deviceLabels = new Map(devices.map((item) => [item.id, passageLabel(item)]));
+      devicesByID = new Map(devices.map((item) => [item.id, item]));
       updateDeviceFilter(devices);
       if (!items.length && offset > 0) { offset = Math.max(0, offset - pageSize); return load(); }
 
@@ -124,7 +132,7 @@ export function gatePassageLogPage(container) {
           const [day, time = ''] = dateTime.split('T');
           return `${formatDate(day)} ${time.length === 5 ? time + ':00' : time.slice(0, 8)}`;
         } },
-        { key: 'deviceId', label: 'Проезд', render: (row) => deviceLabels.get(row.deviceId) || row.deviceId },
+        { key: 'deviceId', label: 'Проезд', render: ({ deviceId }) => devicesByID.has(deviceId) ? passageWithIcon(devicesByID.get(deviceId)) : deviceId },
         { key: 'name', label: 'Имя', render: (row) => row.name || '—' },
         { key: 'label', label: 'Метка ELDES', render: (row) => row.label || '—' },
         { key: 'phone', label: 'Телефон', render: (row) => formatPhone(row.phone) || '—' },
