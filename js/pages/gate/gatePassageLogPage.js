@@ -10,6 +10,18 @@ const moscowDate = new Intl.DateTimeFormat('sv-SE', {
   timeZone: 'Europe/Moscow', year: 'numeric', month: '2-digit', day: '2-digit',
 });
 
+const openingMethods = new Map([
+  ['progressive_web_apps', 'Мобильное приложение'],
+  ['приложение', 'Мобильное приложение'],
+  ['мобильное приложение', 'Мобильное приложение'],
+  ['call', 'Звонок'],
+  ['звонок', 'Звонок'],
+]);
+
+function openingMethod(method) {
+  return openingMethods.get(method?.trim().toLowerCase()) || method || '—';
+}
+
 function passageLabel({ name, direction }) {
   const arrow = direction === 'Заехать' ? '↑' : direction === 'Выехать' ? '↓' : '';
   return [name, arrow, direction].filter(Boolean).join(' ');
@@ -127,13 +139,16 @@ export function gatePassageLogPage(container) {
       updateDeviceFilter(devices);
       if (!items.length && offset > 0) { offset = Math.max(0, offset - pageSize); return load(); }
 
-      host.replaceChildren(renderTable({ rows: items, emptyMessage: 'За выбранный день записей нет', columns: [
+      host.replaceChildren(renderTable({ rows: items, emptyMessage: 'За выбранный день записей нет',
+        rowClass: (row) => openingMethod(row.method) === 'Мобильное приложение' ? 'passage-app-row' : null, columns: [
         { key: 'dateTime', label: 'Время (МСК)', primary: true, render: ({ dateTime }) => {
           const [day, time = ''] = dateTime.split('T');
           return `${formatDate(day)} ${time.length === 5 ? time + ':00' : time.slice(0, 8)}`;
         } },
         { key: 'deviceId', label: 'Проезд', render: ({ deviceId }) => devicesByID.has(deviceId) ? passageWithIcon(devicesByID.get(deviceId)) : deviceId },
         { key: 'name', label: 'Имя', render: (row) => row.name || '—' },
+        { key: 'property', label: 'Объект', render: (row) => row.property || '—' },
+        { key: 'method', label: 'Способ открытия', render: (row) => openingMethod(row.method) },
         { key: 'label', label: 'Метка ELDES', render: (row) => row.label || '—' },
         { key: 'phone', label: 'Телефон', render: (row) => formatPhone(row.phone) || '—' },
       ] }));
