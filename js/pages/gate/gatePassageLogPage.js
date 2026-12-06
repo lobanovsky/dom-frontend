@@ -10,12 +10,21 @@ const moscowDate = new Intl.DateTimeFormat('sv-SE', {
   timeZone: 'Europe/Moscow', year: 'numeric', month: '2-digit', day: '2-digit',
 });
 
+function passageLabel({ name, direction }) {
+  const arrow = direction === 'Заехать' ? '↑' : direction === 'Выехать' ? '↓' : '';
+  return [name, arrow, direction].filter(Boolean).join(' ');
+}
+
 export function gatePassageLogPage(container) {
   let offset = 0;
   let pageSize = loadPageSize();
   let sequence = 0;
   const date = el('input', { type: 'date', value: moscowDate.format(new Date()), required: true });
-  const device = el('select', {}, el('option', { value: '' }, 'Все'));
+  const deviceOptions = el('div', { class: 'passage-device-options', role: 'group', 'aria-labelledby': 'passage-device-label' });
+  const deviceFilter = el('div', { class: 'field', hidden: true }, [
+    el('span', { id: 'passage-device-label' }, 'Проезд'), deviceOptions,
+  ]);
+  let deviceInputs = [];
   const host = el('div', {});
   const pager = createPager({
     pageSize,
@@ -28,11 +37,11 @@ export function gatePassageLogPage(container) {
     refresh();
   } }, [
     el('label', { class: 'field' }, [el('span', {}, 'Дата'), date]),
-    el('label', { class: 'field' }, [el('span', {}, 'Проезд'), device]),
+    deviceFilter,
     el('button', { type: 'submit', class: 'btn' }, 'Обновить'),
   ]);
+  deviceOptions.addEventListener('change', () => { protectLastDevice(); refresh(); });
   date.addEventListener('change', () => { if (date.validity.valid) refresh(); });
-  device.addEventListener('change', refresh);
   container.replaceChildren(el('div', { class: 'page' }, [
     el('h1', {}, 'Журнал въездов и выездов'), filters, host, pager.element,
   ]));
@@ -40,21 +49,39 @@ export function gatePassageLogPage(container) {
 
   function refresh() { offset = 0; load(); }
 
+  function updateDeviceFilter(devices) {
+    if (devices.length === deviceInputs.length && devices.every(({ id }, index) => id === deviceInputs[index].value)) return;
+    const excluded = new Set(deviceInputs.filter((input) => !input.checked).map((input) => input.value));
+    const options = devices.map((item) => {
+      const input = el('input', { type: 'checkbox', value: item.id, checked: !excluded.has(item.id) });
+      return { input, label: el('label', { class: 'field-checkbox-label' }, [input, passageLabel(item)]) };
+    });
+    deviceInputs = options.map(({ input }) => input);
+    if (!deviceInputs.some((input) => input.checked)) deviceInputs.forEach((input) => { input.checked = true; });
+    deviceOptions.replaceChildren(...options.map(({ label }) => label));
+    deviceFilter.hidden = !options.length;
+    protectLastDevice();
+  }
+
+  function protectLastDevice() {
+    const checked = deviceInputs.filter((input) => input.checked);
+    deviceInputs.forEach((input) => { input.disabled = checked.length === 1 && checked[0] === input; });
+  }
+
+
   async function load() {
     if (!date.validity.valid) return;
     const current = ++sequence;
-    const selected = device.value;
+    const selected = deviceInputs.filter((input) => input.checked).map((input) => input.value);
     pager.setLoading();
     host.replaceChildren(el('p', { role: 'status' }, 'Загрузка…'));
     try {
       const { items, devices, hasMore } = await client.get('/api/v1/gate-access/passage-log', {
-        query: { date: date.value, device: selected, limit: pageSize, offset },
+        query: { date: date.value, device: selected.length === deviceInputs.length ? '' : selected.join(','), limit: pageSize, offset },
       });
       if (current !== sequence) return;
-      const deviceLabels = new Map(devices.map((item) => [item.id, `${item.name} · ${item.direction}`]));
-      device.replaceChildren(el('option', { value: '' }, 'Все'),
-        ...devices.map((item) => el('option', { value: item.id }, deviceLabels.get(item.id))));
-      device.value = deviceLabels.has(selected) ? selected : '';
+      const deviceLabels = new Map(devices.map((item) => [item.id, passageLabel(item)]));
+      updateDeviceFilter(devices);
       if (!items.length && offset > 0) { offset = Math.max(0, offset - pageSize); return load(); }
 
       host.replaceChildren(renderTable({ rows: items, emptyMessage: 'За выбранный день записей нет', columns: [
