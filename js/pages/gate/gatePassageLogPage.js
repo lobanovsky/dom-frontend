@@ -19,6 +19,8 @@ export function gatePassageLogPage(container) {
   let offset = 0;
   let pageSize = loadPageSize();
   let sequence = 0;
+  let syncing = false;
+  let deviceLabels = new Map();
   const date = el('input', { type: 'date', value: moscowDate.format(new Date()), required: true });
   const deviceOptions = el('div', { class: 'passage-device-options', role: 'group', 'aria-labelledby': 'passage-device-label' });
   const deviceFilter = el('div', { class: 'field', hidden: true }, [
@@ -26,6 +28,8 @@ export function gatePassageLogPage(container) {
   ]);
   let deviceInputs = [];
   const host = el('div', {});
+  const syncStatus = el('p', { role: 'status', hidden: true });
+  const syncButton = el('button', { type: 'submit', class: 'btn' }, 'Обновить');
   const pager = createPager({
     pageSize,
     onPrevious: () => { offset = Math.max(0, offset - pageSize); load(); },
@@ -34,16 +38,16 @@ export function gatePassageLogPage(container) {
   });
   const filters = el('form', { class: 'table-toolbar', onsubmit: (event) => {
     event.preventDefault();
-    refresh();
+    sync();
   } }, [
     el('label', { class: 'field' }, [el('span', {}, 'Дата'), date]),
     deviceFilter,
-    el('button', { type: 'submit', class: 'btn' }, 'Обновить'),
+    syncButton,
   ]);
-  deviceOptions.addEventListener('change', () => { protectLastDevice(); refresh(); });
-  date.addEventListener('change', () => { if (date.validity.valid) refresh(); });
+  deviceOptions.addEventListener('change', () => { protectLastDevice(); syncStatus.hidden = true; refresh(); });
+  date.addEventListener('change', () => { syncStatus.hidden = true; if (date.validity.valid) refresh(); });
   container.replaceChildren(el('div', { class: 'page' }, [
-    el('h1', {}, 'Журнал въездов и выездов'), filters, host, pager.element,
+    el('h1', {}, 'Журнал въездов и выездов'), filters, syncStatus, host, pager.element,
   ]));
   load();
 
@@ -65,22 +69,53 @@ export function gatePassageLogPage(container) {
 
   function protectLastDevice() {
     const checked = deviceInputs.filter((input) => input.checked);
-    deviceInputs.forEach((input) => { input.disabled = checked.length === 1 && checked[0] === input; });
+    deviceInputs.forEach((input) => { input.disabled = syncing || (checked.length === 1 && checked[0] === input); });
   }
 
 
+  function selectedDevices() {
+    const selected = deviceInputs.filter((input) => input.checked);
+    return selected.length === deviceInputs.length ? '' : selected.map((input) => input.value).join(',');
+  }
+
+  async function sync() {
+    if (syncing || !date.validity.valid) return;
+    const body = { date: date.value, device: selectedDevices() };
+    syncing = true;
+    sequence += 1;
+    date.disabled = syncButton.disabled = true;
+    protectLastDevice();
+    pager.setLoading();
+    syncButton.textContent = 'Синхронизация…';
+    syncStatus.hidden = false;
+    syncStatus.textContent = 'Загружаем свежие записи из ELDES…';
+    try {
+      const { failedDevices } = await client.post('/api/v1/gate-access/passage-log/sync', body, { quiet: true });
+      syncStatus.textContent = failedDevices.length
+        ? `Не удалось обновить: ${failedDevices.map((id) => deviceLabels.get(id) || id).join(', ')}.`
+        : 'Синхронизация завершена.';
+    } catch (error) {
+      syncStatus.textContent = `Синхронизация не выполнена. ${describeApiError(error).message}`;
+    } finally {
+      syncing = false;
+      date.disabled = syncButton.disabled = false;
+      syncButton.textContent = 'Обновить';
+      protectLastDevice();
+      refresh();
+    }
+  }
+
   async function load() {
-    if (!date.validity.valid) return;
+    if (syncing || !date.validity.valid) return;
     const current = ++sequence;
-    const selected = deviceInputs.filter((input) => input.checked).map((input) => input.value);
     pager.setLoading();
     host.replaceChildren(el('p', { role: 'status' }, 'Загрузка…'));
     try {
       const { items, devices, hasMore } = await client.get('/api/v1/gate-access/passage-log', {
-        query: { date: date.value, device: selected.length === deviceInputs.length ? '' : selected.join(','), limit: pageSize, offset },
+        query: { date: date.value, device: selectedDevices(), limit: pageSize, offset },
       });
       if (current !== sequence) return;
-      const deviceLabels = new Map(devices.map((item) => [item.id, passageLabel(item)]));
+      deviceLabels = new Map(devices.map((item) => [item.id, passageLabel(item)]));
       updateDeviceFilter(devices);
       if (!items.length && offset > 0) { offset = Math.max(0, offset - pageSize); return load(); }
 
