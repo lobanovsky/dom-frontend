@@ -5,6 +5,7 @@ import { el } from '../../lib/dom.js';
 import { describeApiError } from '../../lib/apiErrors.js';
 import { formatPhone, formatDate } from '../../lib/format.js';
 import { toast } from '../../ui/toast.js';
+import { openModal } from '../../ui/modal.js';
 import { confirmDialog } from '../../ui/confirmDialog.js';
 import { copyPhoneCell } from '../../ui/copyPhone.js';
 import { openPassageHistory } from './passageHistory.js';
@@ -76,6 +77,28 @@ export async function gateServiceAccessPage(container) {
     }
   }
 
+  function editName(item){
+    const input=el('input',{value:item.name,required:true,maxlength:120});
+    const error=el('p',{class:'form-error',role:'alert'});
+    const submit=el('button',{type:'submit',class:'btn btn-primary'},'Сохранить');
+    const editForm=el('form',{class:'form',onsubmit:async(event)=>{
+      event.preventDefault();
+      submit.disabled=true;
+      error.textContent='';
+      try{
+        await gateServiceAccessApi.rename(item.id,input.value.trim());
+        modal.close();
+        toast.success('Описание обновлено');
+        await load();
+      }catch(err){
+        error.textContent=describeApiError(err).message;
+      }finally{
+        submit.disabled=false;
+      }
+    }},[el('label',{class:'field'},['Кому / описание',input]),error,submit]);
+    const modal=openModal({title:'Изменить описание доступа',content:editForm});
+  }
+
   function renderAccesses(rows,emptyMessage){
     if(!rows.length)return el('p',{class:'muted'},emptyMessage);
     return el('div',{class:'data-table-wrap'},el('table',{class:'data-table service-access-table'},[
@@ -87,13 +110,16 @@ export async function gateServiceAccessPage(container) {
         el('td',{},el('span',{class:'service-access-zone-badge'},[el('span',{'aria-hidden':'true'},zoneIcons[zone.zone]||''),zoneNames[zone.zone]||zone.zone])),
         el('td',{},[statusNames[zone.status]||zone.status,zone.sync_error?el('div',{class:'form-error'},zone.sync_error):null].filter(Boolean)),
         el('td',{},item.valid_until?formatDate(item.valid_until):'Без срока'),
-        el('td',{},editable && zone.status==='active'?el('button',{class:'btn btn-small',type:'button',onclick:async()=>{
-          if(!await confirmDialog({title:'Отозвать служебный доступ',message:`Закрыть доступ во зону «${zoneNames[zone.zone]}» для ${item.name}?`,confirmLabel:'Отозвать',danger:true}))return;
-          progress.hidden=false;
-          try{await gateServiceAccessApi.revoke(item.id,zone.zone);toast.success('Доступ закрыт');await load()}
-          catch(err){toast.error(describeApiError(err).message);await load()}
-          finally{progress.hidden=true}
-        }},'Отозвать'):'—'),
+        el('td',{},editable ? el('div',{class:'row-actions'},[
+          el('button',{class:'btn btn-small',type:'button',onclick:()=>editName(item)},'Изменить'),
+          zone.status==='active'?el('button',{class:'btn btn-small',type:'button',onclick:async()=>{
+            if(!await confirmDialog({title:'Отозвать служебный доступ',message:`Закрыть доступ во зону «${zoneNames[zone.zone]}» для ${item.name}?`,confirmLabel:'Отозвать',danger:true}))return;
+            progress.hidden=false;
+            try{await gateServiceAccessApi.revoke(item.id,zone.zone);toast.success('Доступ закрыт');await load()}
+            catch(err){toast.error(describeApiError(err).message);await load()}
+            finally{progress.hidden=true}
+          }},'Отозвать'):null,
+        ]) : '—'),
       ]))),
     ]));
   }

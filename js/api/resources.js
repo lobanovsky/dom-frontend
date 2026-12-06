@@ -320,5 +320,6 @@ export const gateApi = {
 export const gateServiceAccessApi = {
  list: () => client.get('/api/v1/gate-service-accesses'),
  create: (body) => client.post('/api/v1/gate-service-accesses', body),
+ rename: (id, name) => client.put(`/api/v1/gate-service-accesses/${id}/name`, { name }),
  revoke: (id, zone) => client.post(`/api/v1/gate-service-accesses/${id}/${zone}/revoke`),
 };

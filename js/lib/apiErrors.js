@@ -34,6 +34,7 @@ const REASONS = [
   [/^must be common cold water meters of the tariffs organization$/, 'Выберите общедомовые счётчики холодной воды той же организации, что и тарифы'],
   [/^meter already belongs to another water contract$/, 'Счётчик уже включён в другой договор Мосводоканала'],
   [/^must be unique positive IDs$/, 'Счётчики должны быть выбраны без повторений'],
+  [/^must contain 1 to 120 characters without control characters$/, 'Введите от 1 до 120 символов без управляющих знаков'],
   [/^must contain 1 to 200 characters$/, 'Укажите от 1 до 200 символов'],
   [/^must not exceed 200 characters$/, 'Не больше 200 символов'],
   [/^must be active kwh tariffs of the meters organization$/, 'Выберите действующий тариф в кВт·ч той же организации, что и счётчики'],
