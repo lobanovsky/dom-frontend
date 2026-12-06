@@ -1,3 +1,4 @@
+import { gatePassageLogPage } from './pages/gate/gatePassageLogPage.js';
 import { GUARD_PATHS } from './lib/nav.js';
 import { gateCatalogPage } from './pages/gate/gateCatalogPage.js';
 import { residentRequestsPage } from './pages/residentRequestsPage.js';
@@ -65,6 +66,7 @@ const routes = [
   { pattern: '/gate-access', mount: (container) => { if (canManageGate()) return gatePage(container); container.textContent = 'Недостаточно прав'; } },
   { pattern: '/gate-access/view', mount: (c) => canManageGate() ? gateAccessViewPage(c) : adminOnly(gateAccessViewPage)(c) },
   { pattern: '/gate-access/vehicles', mount: (c) => canManageGate() ? gateCatalogPage(c) : adminOnly(gateCatalogPage)(c) },
+  { pattern: '/gate-access/passage-log', mount: (c) => canManageGate() ? gatePassageLogPage(c) : adminOnly(gatePassageLogPage)(c) },
   { pattern: '/gate-access/service', mount: (c) => canManageGate() ? gateServiceAccessPage(c) : adminOnly(gateServiceAccessPage)(c) },
   { pattern: '/resident-requests', mount: (c) => canManageGate() ? residentRequestsPage(c) : adminOnly(residentRequestsPage)(c) },
   { pattern: '/organizations', mount: organizationsPage },

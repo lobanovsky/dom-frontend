@@ -11,6 +11,7 @@ export const NAV = [
     { href:'/gate-access/view', adminOnly:true, label:'Доступы', icon:'<circle cx="10" cy="10" r="6"/><path d="m15 15 6 6M10 7v6M7 10h6"/>' },
     { href:'/gate-access/service', adminOnly:true, label:'Служебные доступы', icon:'<path d="M12 3v18M3 12h18"/><circle cx="12" cy="12" r="9"/>' },
     { href: '/gate-access/vehicles', adminOnly: true, label: 'Автомобили', icon: '<path d="M5 17v2m14-2v2M3 17v-5l2-5h14l2 5v5H3zm0-5h18M7 15h1m8 0h1"/>' },
+    { href: '/gate-access/passage-log', adminOnly: true, label: 'Журнал въездов и выездов', icon: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>' },
   ] },
   { href: '/meters', label: 'Счётчики', icon: '<circle cx="12" cy="12" r="9"/><path d="M12 12l4-4M7 12h1M12 7v1M17 12h-1"/>' },
   { href: '/resident-requests', adminOnly: true, label: 'Заявки от жителей', icon: '<path d="M4 4h16v13H9l-5 4zM8 8h8M8 12h8"/>' },
@@ -59,7 +60,7 @@ export const NAV = [
 export const ADMIN_ONLY_PATHS = NAV.flatMap((n) => (n.group ? n.items : [n])).filter((n) => n.adminOnly).map((n) => n.href);
 
 // Меню для роли: пункты «только админу» скрыты, пустые группы убираются.
-export const GUARD_PATHS = new Set(['/gate-access', '/gate-access/view', '/gate-access/service', '/gate-access/vehicles', '/resident-requests']);
+export const GUARD_PATHS = new Set(['/gate-access', '/gate-access/view', '/gate-access/service', '/gate-access/vehicles', '/gate-access/passage-log', '/resident-requests']);
 
 export function navFor(role) {
   const visible = (item) => role === 'guard' ? GUARD_PATHS.has(item.href) : !item.adminOnly || role === 'admin';

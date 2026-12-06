@@ -56,13 +56,13 @@ test('viewer menu hides admin-only pages, admin sees all', () => {
   for (const label of ['Должники', 'Вода и водоотведение', 'Электроэнергия']) {
     assert.ok(labels('viewer').includes(label), label);
   }
-  assert.deepEqual(ADMIN_ONLY_PATHS.sort(), ['/gate-access/service', '/gate-access/vehicles', '/gate-access/view', '/payment-rules', '/resident-requests', '/users']);
+  assert.deepEqual(ADMIN_ONLY_PATHS.sort(), ['/gate-access/passage-log', '/gate-access/service', '/gate-access/vehicles', '/gate-access/view', '/payment-rules', '/resident-requests', '/users']);
 });
 
 
 test('охрана видит только въезд, просмотр не видит персональные заявки', () => {
  const labels = (role) => navFor(role).flatMap((n) => (n.group ? n.items : [n]));
- assert.deepEqual(labels('guard').map((n) => n.href), ['/gate-access', '/gate-access/view', '/gate-access/service', '/gate-access/vehicles', '/resident-requests']);
+ assert.deepEqual(labels('guard').map((n) => n.href), ['/gate-access', '/gate-access/view', '/gate-access/service', '/gate-access/vehicles', '/gate-access/passage-log', '/resident-requests']);
  assert.ok(!labels('viewer').some((n) => n.href === '/gate-access'));
  assert.ok(labels('admin').some((n) => n.href === '/gate-access'));
  assert.ok(labels('admin').some((n) => n.href === '/gate-access/view'));
