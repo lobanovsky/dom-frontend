@@ -44,7 +44,17 @@ export async function gateServiceAccessPage(container) {
     el('fieldset',{},[el('legend',{},'Зоны доступа'),el('label',{},[courtyard,' Двор']),el('label',{},[parking,' Паркинг'])]),save,
   );
   const list=el('div',{class:'crud-table'},el('p',{class:'muted'},'Загрузка…'));
-  container.replaceChildren(el('div',{class:'page'},[el('h1',{},'Служебные доступы'),el('p',{class:'muted'},'Доступы сотрудников ТСН, подрядчиков и спецтехники без привязки к квартире или машиноместу. При выборе обеих зон они закрываются независимо.'),editable ? form : null,el('h2',{},'Текущие и закрытые доступы'),list]),progress);
+  const revokedToggle=el('input',{type:'checkbox'});
+  const revokedList=el('div',{class:'gate-rejected-accesses',hidden:true});
+  revokedToggle.addEventListener('change',()=>{revokedList.hidden=!revokedToggle.checked});
+  container.replaceChildren(el('div',{class:'page'},[
+    el('h1',{},'Служебные доступы'),
+    el('p',{class:'muted'},'Доступы сотрудников ТСН, подрядчиков и спецтехники без привязки к квартире или машиноместу. При выборе обеих зон они закрываются независимо.'),
+    editable ? form : null,
+    el('h2',{},'Выданные доступы'),list,
+    el('label',{class:'gate-rejected-toggle'},[revokedToggle,' Показать отклонённые доступы']),
+    revokedList,
+  ]),progress);
   form.addEventListener('submit',async(e)=>{
     e.preventDefault();save.disabled=true;progress.hidden=false;
     try {
@@ -58,25 +68,33 @@ export async function gateServiceAccessPage(container) {
   async function load(){
     try{
       const {items=[]}=await gateServiceAccessApi.list();
-      if(!items.length){list.replaceChildren(el('p',{class:'muted'},'Записей пока нет'));return}
-      list.replaceChildren(el('div',{class:'data-table-wrap'},el('table',{class:'data-table service-access-table'},[
-        el('thead',{},el('tr',{},['Категория / описание','Телефон','Автомобиль','Зона','Статус','Действует до','Действие'].map(x=>el('th',{},x)))),
-        el('tbody',{},items.flatMap(item=>item.zones.map(zone=>el('tr',{},[
-          el('td',{},[el('strong',{},item.name),el('div',{class:'service-access-category'},categoryNames[item.category]||item.category),item.comment?el('small',{class:'muted'},item.comment):null].filter(Boolean)),
-          el('td',{},copyPhoneCell(item.phone, formatPhone, () => openPassageHistory(item.phone, item.name))),
-          el('td',{},[item.vehicle_plate,item.vehicle_brand].filter(Boolean).join(' · ')||'—'),
-          el('td',{},el('span',{class:'service-access-zone-badge'},[el('span',{'aria-hidden':'true'},zoneIcons[zone.zone]||''),zoneNames[zone.zone]||zone.zone])),
-          el('td',{},[statusNames[zone.status]||zone.status,zone.sync_error?el('div',{class:'form-error'},zone.sync_error):null].filter(Boolean)),
-          el('td',{},item.valid_until?formatDate(item.valid_until):'Без срока'),
-          el('td',{},editable && zone.status==='active'?el('button',{class:'btn btn-small',type:'button',onclick:async()=>{
-            if(!await confirmDialog({title:'Отозвать служебный доступ',message:`Закрыть доступ во зону «${zoneNames[zone.zone]}» для ${item.name}?`,confirmLabel:'Отозвать',danger:true}))return;
-            progress.hidden=false;
-            try{await gateServiceAccessApi.revoke(item.id,zone.zone);toast.success('Доступ закрыт');await load()}
-            catch(err){toast.error(describeApiError(err).message);await load()}
-            finally{progress.hidden=true}
-          }},'Отозвать'):'—'),
-        ])))),
-      ])));
-    }catch(err){list.replaceChildren(el('p',{class:'form-error'},describeApiError(err).message))}
+      const rows=items.flatMap(item=>item.zones.map(zone=>({item,zone})));
+      list.replaceChildren(renderAccesses(rows.filter(({zone})=>zone.status!=='revoked'),'Нет доступов в списке'));
+      revokedList.replaceChildren(renderAccesses(rows.filter(({zone})=>zone.status==='revoked'),'Отозванных доступов нет'));
+    }catch(err){
+      list.replaceChildren(el('p',{class:'form-error'},describeApiError(err).message));
+    }
+  }
+
+  function renderAccesses(rows,emptyMessage){
+    if(!rows.length)return el('p',{class:'muted'},emptyMessage);
+    return el('div',{class:'data-table-wrap'},el('table',{class:'data-table service-access-table'},[
+      el('thead',{},el('tr',{},['Категория / описание','Телефон','Автомобиль','Зона','Статус','Действует до','Действие'].map(x=>el('th',{},x)))),
+      el('tbody',{},rows.map(({item,zone})=>el('tr',{},[
+        el('td',{},[el('strong',{},item.name),el('div',{class:'service-access-category'},categoryNames[item.category]||item.category),item.comment?el('small',{class:'muted'},item.comment):null].filter(Boolean)),
+        el('td',{},copyPhoneCell(item.phone, formatPhone, () => openPassageHistory(item.phone, item.name))),
+        el('td',{},[item.vehicle_plate,item.vehicle_brand].filter(Boolean).join(' · ')||'—'),
+        el('td',{},el('span',{class:'service-access-zone-badge'},[el('span',{'aria-hidden':'true'},zoneIcons[zone.zone]||''),zoneNames[zone.zone]||zone.zone])),
+        el('td',{},[statusNames[zone.status]||zone.status,zone.sync_error?el('div',{class:'form-error'},zone.sync_error):null].filter(Boolean)),
+        el('td',{},item.valid_until?formatDate(item.valid_until):'Без срока'),
+        el('td',{},editable && zone.status==='active'?el('button',{class:'btn btn-small',type:'button',onclick:async()=>{
+          if(!await confirmDialog({title:'Отозвать служебный доступ',message:`Закрыть доступ во зону «${zoneNames[zone.zone]}» для ${item.name}?`,confirmLabel:'Отозвать',danger:true}))return;
+          progress.hidden=false;
+          try{await gateServiceAccessApi.revoke(item.id,zone.zone);toast.success('Доступ закрыт');await load()}
+          catch(err){toast.error(describeApiError(err).message);await load()}
+          finally{progress.hidden=true}
+        }},'Отозвать'):'—'),
+      ]))),
+    ]));
   }
 }
