@@ -8,7 +8,6 @@ import { loadPageSize, savePageSize } from '../lib/pageSize.js';
 import { createPager } from './pager.js';
 import { canWrite } from '../lib/permissions.js';
 
-import { openModal } from './modal.js';
 import { radioFilter } from './radioFilter.js';
 
 // Список записей одной сущности: фильтры, таблица, пагинация, добавление,
@@ -16,6 +15,7 @@ import { radioFilter } from './radioFilter.js';
 // «Удалённые» показывает корзину, где записи можно восстановить.
 //
 // filters: [{name, label, type: 'search'|'select'|'radio'|'date'|'month'|'checkboxes', options?, allLabel?, defaultValue?}] — значения уходят в query;
+// у checkboxes query(excluded) преобразует снятые галочки в параметры запроса.
 // у select allLabel — подпись пустого значения (по умолчанию «Все»), defaultValue — выбранное значение при открытии.
 // fixedQuery — всегда добавляется к запросу списка (например building_id).
 // fixed — всегда добавляется к телу при создании/сохранении.
@@ -81,28 +81,32 @@ export function createCrudList({
       }).element;
     }
     if (f.type === 'checkboxes') {
-      const button = el('button', { type: 'button', class: 'btn', onclick: () => {
-        const selected = new Set((filterValues[f.name] || '').split(','));
-        const options = f.options.map(({ value, label }) => {
-          const input = el('input', { type: 'checkbox', value, checked: selected.has(value) });
-          return { input, node: el('label', { class: 'field-checkbox-label' }, [input, label]) };
-        });
-        const form = el('form', { class: 'form', onsubmit: (event) => {
-          event.preventDefault();
-          const values = options.filter(({ input }) => input.checked).map(({ input }) => input.value);
-          filterValues[f.name] = values.join(',');
-          button.textContent = values.length ? `${f.label} (${values.length})` : f.label;
-          modal.close();
-          offset = 0;
-          filtersChanged();
-          load();
-        } }, [
-          el('div', { class: 'checkbox-group' }, options.map(({ node }) => node)),
-          el('button', { type: 'submit', class: 'btn btn-primary' }, 'Применить'),
-        ]);
-        const modal = openModal({ title: f.label, content: form });
-      } }, f.label);
-      return button;
+      const summary = el('summary', { class: 'btn' }, `${f.label} · Все ▾`);
+      const options = f.options.map(({ value, label }) => {
+        const input = el('input', { type: 'checkbox', value, checked: true });
+        return { input, node: el('label', { class: 'field-checkbox-label' }, [input, label]) };
+      });
+      const panel = el('div', { class: 'checkbox-group checkbox-filter-panel', onchange: () => {
+        const excluded = options.filter(({ input }) => !input.checked).map(({ input }) => input.value);
+        Object.assign(filterValues, f.query(excluded));
+        summary.textContent = `${f.label} · ${excluded.length ? options.length - excluded.length : 'Все'} ▾`;
+        offset = 0;
+        filtersChanged();
+        load();
+      } }, options.map(({ node }) => node));
+      const dropdown = el('details', {
+        class: 'checkbox-filter',
+        onkeydown: (event) => {
+          if (event.key === 'Escape' && dropdown.open) {
+            dropdown.open = false;
+            summary.focus();
+          }
+        },
+        onfocusout: (event) => {
+          if (!dropdown.contains(event.relatedTarget)) dropdown.open = false;
+        },
+      }, [summary, panel]);
+      return dropdown;
     }
     let input;
     if (f.type === 'select') {

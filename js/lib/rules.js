@@ -227,6 +227,7 @@ export function scopeFromQuery(query = {}) {
   if (query.exclude_category_ids) {
     scope.exclude_category_ids = query.exclude_category_ids.split(',').map(Number);
   }
+  if (query.exclude_uncategorized === true) scope.exclude_uncategorized = true;
   return scope;
 }
 

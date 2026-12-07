@@ -24,9 +24,14 @@ export function createOutgoingList(refs, { fixedQuery = {}, showSource = true, c
       { name: 'bank_account_id', label: 'Со счёта', type: 'select', options: bankFilterOptions(refs.banks) },
       ...dateFilters,
       { name: 'q', label: 'Поиск', type: 'search', placeholder: 'Получатель, назначение, документ' },
-      { name: 'category_id', label: 'Категория', type: 'select', options: categoryFilterOptions(refs.outgoingCategories) },
-      ...(refs.outgoingCategories.length ? [{ name: 'exclude_category_ids', label: 'Исключить категории', type: 'checkboxes', options: categoryFilterOptions(refs.outgoingCategories) }] : []),
-      { name: 'unlinked', label: 'Категория', type: 'select', options: [{ value: 'true', label: 'Без категории' }] },
+      {
+        name: 'categories', label: 'Категории', type: 'checkboxes',
+        options: [{ value: 'uncategorized', label: 'Без категории' }, ...categoryFilterOptions(refs.outgoingCategories)],
+        query: (excluded) => ({
+          exclude_category_ids: excluded.filter((id) => id !== 'uncategorized').join(','),
+          exclude_uncategorized: excluded.includes('uncategorized') || undefined,
+        }),
+      },
     ],
     columns: [
       { key: 'payment_date', label: 'Дата', primary: true, render: (r) => dateWithSeason(r) },
