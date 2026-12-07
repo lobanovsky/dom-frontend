@@ -28,9 +28,15 @@ async function renderOutgoingPaymentReport(container, query, { showTitle = false
   const page = el('div', { class: 'page outgoing-report' });
   const printButton = el('button', { class: 'btn no-print', type: 'button', onclick: () => {
     const printClass = page.closest('.modal-dialog') ? 'print-modal' : 'print-report';
+    const previousTitle = document.title;
     document.body.classList.add(printClass);
-    window.print();
-    document.body.classList.remove(printClass);
+    document.title = 'Отчёт по исходящим платежам';
+    try {
+      window.print();
+    } finally {
+      document.title = previousTitle;
+      document.body.classList.remove(printClass);
+    }
   } }, 'Печать / Сохранить в PDF');
   page.append(el('div', { class: 'section-header' }, [showTitle ? el('h1', {}, 'Отчёт по исходящим платежам') : null, printButton]));
   const filters = el('div', { class: 'outgoing-report-filters' }, 'Загружаем параметры фильтра…');
@@ -58,14 +64,40 @@ async function renderOutgoingPaymentReport(container, query, { showTitle = false
     filters.textContent = `Фильтр: ${descriptions.join(' · ') || 'все исходящие платежи'}`;
 
     const colors = result.items.map((_, index) => `hsl(${Math.round(index * 360 / Math.max(result.items.length, 1))} 62% 52%)`);
-    let position = 0;
-    const stops = result.items.map((item, index) => {
-      const start = position;
-      position += result.total > 0 ? Math.max(item.amount, 0) / result.total * 100 : 0;
-      return `${colors[index]} ${start}% ${position}%`;
-    });
-    const pie = el('div', { class: 'outgoing-report-pie', role: 'img', 'aria-label': 'Круговая диаграмма затрат по категориям', style: `background:conic-gradient(${stops.length ? stops.join(',') : '#d9dee7 0 100%'})` },
-      el('div', { class: 'outgoing-report-pie-center' }, [el('strong', {}, formatMoney(result.total)), el('span', {}, `${result.payments} платежей`)]));
+    const pieSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    pieSvg.setAttribute('viewBox', '0 0 240 240');
+    pieSvg.setAttribute('aria-hidden', 'true');
+    const positiveTotal = result.items.reduce((sum, item) => sum + Math.max(item.amount, 0), 0);
+    let angle = -90;
+    if (!positiveTotal) {
+      const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+      circle.setAttribute('cx', '120'); circle.setAttribute('cy', '120'); circle.setAttribute('r', '115'); circle.setAttribute('fill', '#d9dee7');
+      pieSvg.append(circle);
+    } else if (result.items.filter((item) => item.amount > 0).length === 1) {
+      const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+      circle.setAttribute('cx', '120'); circle.setAttribute('cy', '120'); circle.setAttribute('r', '115'); circle.setAttribute('fill', colors[result.items.findIndex((item) => item.amount > 0)]);
+      pieSvg.append(circle);
+    } else {
+      result.items.forEach((item, index) => {
+        if (item.amount <= 0) return;
+        const nextAngle = angle + item.amount / positiveTotal * 360;
+        const radians = (degrees) => degrees * Math.PI / 180;
+        const x1 = 120 + 115 * Math.cos(radians(angle));
+        const y1 = 120 + 115 * Math.sin(radians(angle));
+        const x2 = 120 + 115 * Math.cos(radians(nextAngle));
+        const y2 = 120 + 115 * Math.sin(radians(nextAngle));
+        const sector = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        sector.setAttribute('d', `M 120 120 L ${x1} ${y1} A 115 115 0 ${nextAngle - angle > 180 ? 1 : 0} 1 ${x2} ${y2} Z`);
+        sector.setAttribute('fill', colors[index]);
+        sector.setAttribute('stroke', '#fff');
+        sector.setAttribute('stroke-width', '1');
+        pieSvg.append(sector);
+        angle = nextAngle;
+      });
+    }
+    const pie = el('div', { class: 'outgoing-report-pie', role: 'img', 'aria-label': 'Круговая диаграмма затрат по категориям' }, [pieSvg,
+      el('div', { class: 'outgoing-report-pie-center' }, [el('strong', {}, formatMoney(result.total)), el('span', {}, `${result.payments} платежей`)]),
+    ]);
     const legend = el('ul', { class: 'outgoing-report-legend' }, result.items.map((item, index) => el('li', {}, [
       el('span', { class: 'outgoing-report-swatch', style: `background:${colors[index]}` }),
       el('span', { class: 'outgoing-report-legend-name' }, item.name),
