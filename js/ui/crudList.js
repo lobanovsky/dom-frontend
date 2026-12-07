@@ -103,7 +103,8 @@ export function createCrudList({
           }
         },
         onfocusout: (event) => {
-          if (!dropdown.contains(event.relatedTarget)) dropdown.open = false;
+          // Нажатие на подпись чекбокса может сначала снять фокус без relatedTarget.
+          if (event.relatedTarget && !dropdown.contains(event.relatedTarget)) dropdown.open = false;
         },
       }, [summary, panel]);
       return dropdown;
