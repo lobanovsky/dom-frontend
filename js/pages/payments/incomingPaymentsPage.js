@@ -109,8 +109,12 @@ function excelButton(list, direction) {
 // Кнопки «Определить лицевые счета» («Определить категории» для исходящих) и «История определений» для списка платежей:
 // правила применяются по его текущим фильтрам.
 export function assignActions(list, { direction = 'incoming' } = {}) {
-  // Просмотр: только скачивание Excel. Определение счетов, правила и история с откатами меняют данные.
-  if (!canWrite()) return el('div', { class: 'header-actions' }, excelButton(list, direction));
+  // Просмотр: Excel и отчёт. Определение счетов, правила и история с откатами меняют данные.
+  const reportButton = direction === 'outgoing' ? el('button', { type: 'button', class: 'btn', onclick: () => {
+    const query = new URLSearchParams(Object.entries(list.getQuery()).filter(([,v]) => v !== '' && v != null).map(([k,v]) => [k, String(v)]));
+    window.open(`/outgoing-payment-report?${query}`, '_blank', 'noopener');
+  } }, 'Сформировать отчёт') : null;
+  if (!canWrite()) return el('div', { class: 'header-actions' }, [excelButton(list, direction), reportButton]);
   return el('div', { class: 'header-actions' }, [
     el('button', {
       type: 'button', class: 'btn btn-primary',
@@ -118,8 +122,8 @@ export function assignActions(list, { direction = 'incoming' } = {}) {
     }, directionTexts(direction).assign),
     el('button', { type: 'button', class: 'btn', onclick: () => openAssignHistory({ direction, onChanged: () => list.reload() }) }, 'История определений'),
     el('a', { class: 'btn', href: `/payment-rules?direction=${direction}` }, 'Правила'),
-    excelButton(list, direction),
-  ]);
+    excelButton(list, direction), reportButton,
+  ].filter(Boolean));
 }
 
 // Источник платежа. У платежа банка, детализированного реестром, — кнопка «Реестр <файл> · N платежей»: окно с его строками.

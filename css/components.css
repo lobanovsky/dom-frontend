@@ -1488,7 +1488,112 @@ a.account-link:hover { text-decoration: underline; }
 .print-only {
   display: none;
 }
+.outgoing-report-filters {
+  margin: 0 0 var(--space-5);
+}
+.outgoing-report-chart {
+  margin: var(--space-5) 0;
+}
+.outgoing-report-chart h2,
+.outgoing-report-table-title {
+  margin: 0 0 var(--space-3);
+}
+.outgoing-report-chart-content {
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+}
+.outgoing-report-pie {
+  display: grid;
+  flex: 0 0 240px;
+  width: 240px;
+  aspect-ratio: 1;
+  place-items: center;
+  border-radius: 50%;
+}
+.outgoing-report-pie-center {
+  display: flex;
+  width: 58%;
+  aspect-ratio: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--color-surface);
+  text-align: center;
+}
+.outgoing-report-pie-center strong {
+  font-size: var(--font-size-lg);
+}
+.outgoing-report-pie-center span {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+.outgoing-report-legend {
+  display: grid;
+  flex: 1;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.outgoing-report-legend li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.outgoing-report-swatch {
+  flex: 0 0 12px;
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+}
+.outgoing-report-legend-name {
+  flex: 1;
+}
+.outgoing-report-total {
+  margin-top: var(--space-3);
+  font-weight: 700;
+  text-align: right;
+}
+@media (max-width: 700px) {
+  .outgoing-report-chart-content {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .outgoing-report-pie {
+    flex-basis: auto;
+    width: min(240px, 100%);
+    align-self: center;
+  }
+}
 @media print {
+  body.print-report {
+    background: white;
+  }
+  body.print-report .shell {
+    display: block;
+    min-height: 0;
+  }
+  body.print-report .shell-header,
+  body.print-report .shell-nav,
+  body.print-report .shell-nav-backdrop {
+    display: none !important;
+  }
+  body.print-report .shell-main {
+    padding: 0;
+  }
+  body.print-report .no-print {
+    display: none !important;
+  }
+  body.print-report .outgoing-report-pie,
+  body.print-report .outgoing-report-pie-center {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+  body.print-report .data-table tr {
+    break-inside: avoid;
+  }
   body.print-modal > *:not(.modal-backdrop) {
     display: none !important;
   }

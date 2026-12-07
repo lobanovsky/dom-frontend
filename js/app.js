@@ -1,3 +1,4 @@
+import { outgoingPaymentReportPage } from './pages/payments/outgoingPaymentReportPage.js';
 import { accrualReportPage } from './pages/payments/accrualReportPage.js';
 import { gatePassageLogPage } from './pages/gate/gatePassageLogPage.js';
 import { GUARD_PATHS } from './lib/nav.js';
@@ -96,6 +97,7 @@ const routes = [
   { pattern: '/bank-statements/:id', mount: bankStatementPage },
   { pattern: '/sber-api', mount: sberApiPage },
   { pattern: '/mail', mount: mailSyncPage },
+  { pattern: '/outgoing-payment-report', mount: outgoingPaymentReportPage },
   { pattern: '/payments/outgoing', mount: outgoingPaymentsPage },
   { pattern: '/payment-categories', mount: paymentCategoriesPage },
   { pattern: '/premises-kinds', mount: premisesKindsPage },
