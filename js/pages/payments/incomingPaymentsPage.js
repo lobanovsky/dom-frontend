@@ -13,6 +13,7 @@ import { scopeFromQuery, originLabel, directionTexts } from '../../lib/rules.js'
 import { payments } from '../../lib/registryImport.js';
 import { createExportSelection } from '../../ui/exportSelection.js';
 import { canWrite } from '../../lib/permissions.js';
+import { openOutgoingPaymentReport } from './outgoingPaymentReportPage.js';
 
 // Список входящих платежей. Используется и на странице «Входящие платежи», и на странице реестра
 // (fixedQuery: {registry_id}, showRegistry: false) и на странице выписки (fixedQuery: {statement_id}).
@@ -110,10 +111,9 @@ function excelButton(list, direction) {
 // правила применяются по его текущим фильтрам.
 export function assignActions(list, { direction = 'incoming' } = {}) {
   // Просмотр: Excel и отчёт. Определение счетов, правила и история с откатами меняют данные.
-  const reportButton = direction === 'outgoing' ? el('button', { type: 'button', class: 'btn', onclick: () => {
-    const query = new URLSearchParams(Object.entries(list.getQuery()).filter(([,v]) => v !== '' && v != null).map(([k,v]) => [k, String(v)]));
-    window.open(`/outgoing-payment-report?${query}`, '_blank', 'noopener');
-  } }, 'Сформировать отчёт') : null;
+  const reportButton = direction === 'outgoing' ? el('button', {
+    type: 'button', class: 'btn', onclick: () => openOutgoingPaymentReport(list.getQuery()),
+  }, 'Сформировать отчёт') : null;
   if (!canWrite()) return el('div', { class: 'header-actions' }, [excelButton(list, direction), reportButton]);
   return el('div', { class: 'header-actions' }, [
     el('button', {

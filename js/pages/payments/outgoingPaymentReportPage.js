@@ -4,6 +4,7 @@ import { formatMoney, formatDate } from '../../lib/format.js';
 import { renderTable } from '../../ui/table.js';
 import { describeApiError } from '../../lib/apiErrors.js';
 import { loadPaymentRefs } from './common.js';
+import { openModal } from '../../ui/modal.js';
 
 const filterLabels = {
   bank_account_id: 'Банковский счёт', statement_id: 'Выписка', category_id: 'Категория',
@@ -12,14 +13,26 @@ const filterLabels = {
 };
 
 export async function outgoingPaymentReportPage(container) {
+  await renderOutgoingPaymentReport(container, Object.fromEntries(new URLSearchParams(location.search)), { showTitle: true });
+}
+
+export function openOutgoingPaymentReport(query) {
+  const content = el('div');
+  const modal = openModal({ title: 'Отчёт по исходящим платежам', content, wide: true });
+  modal.dialog.classList.add('modal-dialog--xl', 'modal-dialog--full-screen');
+  renderOutgoingPaymentReport(content, query);
+  return modal;
+}
+
+async function renderOutgoingPaymentReport(container, query, { showTitle = false } = {}) {
   const page = el('div', { class: 'page outgoing-report' });
   const printButton = el('button', { class: 'btn no-print', type: 'button', onclick: () => {
-    document.body.classList.add('print-report');
+    const printClass = page.closest('.modal-dialog') ? 'print-modal' : 'print-report';
+    document.body.classList.add(printClass);
     window.print();
-    document.body.classList.remove('print-report');
+    document.body.classList.remove(printClass);
   } }, 'Печать / Сохранить в PDF');
-  page.append(el('div', { class: 'section-header' }, [el('h1', {}, 'Отчёт по исходящим платежам'), printButton]));
-  const query = Object.fromEntries(new URLSearchParams(location.search));
+  page.append(el('div', { class: 'section-header' }, [showTitle ? el('h1', {}, 'Отчёт по исходящим платежам') : null, printButton]));
   const filters = el('div', { class: 'outgoing-report-filters' }, 'Загружаем параметры фильтра…');
   const content = el('div', { role: 'status' }, 'Формируем отчёт…');
   page.append(filters, content);
