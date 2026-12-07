@@ -320,6 +320,7 @@ textarea:focus {
   flex-wrap: wrap;
 }
 
+.table-toolbar.category-filter { margin-bottom: 0; }
 .checkbox-filter { position: relative; }
 .checkbox-filter > summary { list-style: none; cursor: pointer; }
 .checkbox-filter > summary::-webkit-details-marker { display: none; }

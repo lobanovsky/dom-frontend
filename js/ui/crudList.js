@@ -15,7 +15,7 @@ import { radioFilter } from './radioFilter.js';
 // «Удалённые» показывает корзину, где записи можно восстановить.
 //
 // filters: [{name, label, type: 'search'|'select'|'radio'|'date'|'month'|'checkboxes', options?, allLabel?, defaultValue?}] — значения уходят в query;
-// у checkboxes query(excluded) преобразует снятые галочки в параметры запроса.
+// у checkboxes query(excluded, selected) преобразует снятые галочки в параметры запроса.
 // у select allLabel — подпись пустого значения (по умолчанию «Все»), defaultValue — выбранное значение при открытии.
 // fixedQuery — всегда добавляется к запросу списка (например building_id).
 // fixed — всегда добавляется к телу при создании/сохранении.
@@ -81,19 +81,27 @@ export function createCrudList({
       }).element;
     }
     if (f.type === 'checkboxes') {
-      const summary = el('summary', { class: 'btn' }, `${f.label} · Все ▾`);
+      const summary = el('summary', { class: 'btn' }, `${f.label} ▾`);
+      const primary = el('select', { id }, [
+        el('option', { value: '' }, 'Все'),
+        ...f.primaryOptions.map(({ value, label }) => el('option', { value }, label)),
+      ]);
       const options = f.options.map(({ value, label }) => {
-        const input = el('input', { type: 'checkbox', value, checked: true });
+        const input = el('input', { type: 'checkbox', value });
         return { input, node: el('label', { class: 'field-checkbox-label' }, [input, label]) };
       });
-      const panel = el('div', { class: 'checkbox-group checkbox-filter-panel', onchange: () => {
-        const excluded = options.filter(({ input }) => !input.checked).map(({ input }) => input.value);
-        Object.assign(filterValues, f.query(excluded));
-        summary.textContent = `${f.label} · ${excluded.length ? options.length - excluded.length : 'Все'} ▾`;
+      function apply() {
+        const excluded = options.filter(({ input }) => input.checked).map(({ input }) => input.value);
+        Object.assign(filterValues, f.query(excluded, primary.value));
+        summary.textContent = `${f.label}${excluded.length ? ` (${excluded.length})` : ''} ▾`;
+        dropdown.hidden = primary.value !== '';
+        if (dropdown.hidden) dropdown.open = false;
         offset = 0;
         filtersChanged();
         load();
-      } }, options.map(({ node }) => node));
+      }
+      primary.addEventListener('change', apply);
+      const panel = el('div', { class: 'checkbox-group checkbox-filter-panel', onchange: apply }, options.map(({ node }) => node));
       const dropdown = el('details', {
         class: 'checkbox-filter',
         onkeydown: (event) => {
@@ -107,7 +115,9 @@ export function createCrudList({
           if (event.relatedTarget && !dropdown.contains(event.relatedTarget)) dropdown.open = false;
         },
       }, [summary, panel]);
-      return dropdown;
+      return el('div', { class: 'table-toolbar category-filter' }, [
+        el('div', { class: 'field' }, [el('label', { for: id }, f.primaryLabel), primary]), dropdown,
+      ]);
     }
     let input;
     if (f.type === 'select') {

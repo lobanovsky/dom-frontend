@@ -25,11 +25,13 @@ export function createOutgoingList(refs, { fixedQuery = {}, showSource = true, c
       ...dateFilters,
       { name: 'q', label: 'Поиск', type: 'search', placeholder: 'Получатель, назначение, документ' },
       {
-        name: 'categories', label: 'Категории', type: 'checkboxes',
-        options: [{ value: 'uncategorized', label: 'Без категории' }, ...categoryFilterOptions(refs.outgoingCategories)],
-        query: (excluded) => ({
-          exclude_category_ids: excluded.filter((id) => id !== 'uncategorized').join(','),
-          exclude_uncategorized: excluded.includes('uncategorized') || undefined,
+        name: 'categories', label: 'Исключить категории', type: 'checkboxes', primaryLabel: 'Категория',
+        primaryOptions: [{ value: 'uncategorized', label: 'Без категории' }, ...categoryFilterOptions(refs.outgoingCategories)],
+        options: categoryFilterOptions(refs.outgoingCategories),
+        query: (excluded, selected) => ({
+          category_id: selected === 'uncategorized' ? '' : selected,
+          unlinked: selected === 'uncategorized' || undefined,
+          exclude_category_ids: selected ? '' : excluded.join(','),
         }),
       },
     ],
