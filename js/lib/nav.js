@@ -23,6 +23,7 @@ export const NAV = [
       { href: '/payments/outgoing', label: 'Исходящие', icon: '<path d="M12 21V9M7 14l5-5 5 5M4 3h16"/>' },
       { href: '/payment-registries', label: 'Реестры', icon: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M9 13h6M9 17h6"/>' },
       { href: '/payment-exports', label: 'Выгрузки', icon: '<path d="M12 15V3M7 8l5-5 5 5M4 21h16"/>' },
+      { href: '/accrual-report', label: 'Начисления по услугам', icon: '<path d="M4 20h16M6 17v-5m6 5V8m6 9V4"/>' },
       { href: '/debtors', label: 'Должники', icon: '<path d="M4 19V5m0 14h16M8 15l3-4 3 2 5-7"/><circle cx="19" cy="6" r="1"/>' },
       { href: '/adjustment-registries', label: 'Корректировки', icon: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M12 11v6M9 14h6"/>' },
       { href: '/bank-statements', label: 'Выписки', icon: '<path d="M6 2h9l5 5v15H6zM14 2v6h6M9 13h8M9 17h8M9 9h3"/>' },
