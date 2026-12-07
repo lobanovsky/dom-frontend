@@ -224,6 +224,9 @@ export function scopeFromQuery(query = {}) {
   for (const key of ['date_from', 'date_to', 'q']) {
     if (typeof query[key] === 'string' && query[key].trim() !== '') scope[key] = query[key].trim();
   }
+  if (query.exclude_category_ids) {
+    scope.exclude_category_ids = query.exclude_category_ids.split(',').map(Number);
+  }
   return scope;
 }
 

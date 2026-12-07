@@ -25,6 +25,7 @@ export function createOutgoingList(refs, { fixedQuery = {}, showSource = true, c
       ...dateFilters,
       { name: 'q', label: 'Поиск', type: 'search', placeholder: 'Получатель, назначение, документ' },
       { name: 'category_id', label: 'Категория', type: 'select', options: categoryFilterOptions(refs.outgoingCategories) },
+      ...(refs.outgoingCategories.length ? [{ name: 'exclude_category_ids', label: 'Исключить категории', type: 'checkboxes', options: categoryFilterOptions(refs.outgoingCategories) }] : []),
       { name: 'unlinked', label: 'Категория', type: 'select', options: [{ value: 'true', label: 'Без категории' }] },
     ],
     columns: [

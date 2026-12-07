@@ -64,6 +64,7 @@ test('scope is built from the list filters', () => {
     scopeFromQuery({ bank_account_id: '3', date_from: '2026-01-01', date_to: '', q: ' иванов ', unlinked: 'true', registry_id: 7, amount_from: '10.5', category_id: undefined }),
     { bank_account_id: 3, registry_id: 7, amount_from: 10.5, date_from: '2026-01-01', q: 'иванов' },
   );
+  assert.deepEqual(scopeFromQuery({ exclude_category_ids: '12,17' }), { exclude_category_ids: [12, 17] });
   assert.deepEqual(scopeFromQuery(), {});
 });
 

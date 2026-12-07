@@ -8,13 +8,14 @@ import { loadPageSize, savePageSize } from '../lib/pageSize.js';
 import { createPager } from './pager.js';
 import { canWrite } from '../lib/permissions.js';
 
+import { openModal } from './modal.js';
 import { radioFilter } from './radioFilter.js';
 
 // Список записей одной сущности: фильтры, таблица, пагинация, добавление,
 // редактирование и удаление через модальную форму. Удаление мягкое: переключатель
 // «Удалённые» показывает корзину, где записи можно восстановить.
 //
-// filters: [{name, label, type: 'search'|'select'|'radio'|'date'|'month', options?, allLabel?, defaultValue?}] — значения уходят в query;
+// filters: [{name, label, type: 'search'|'select'|'radio'|'date'|'month'|'checkboxes', options?, allLabel?, defaultValue?}] — значения уходят в query;
 // у select allLabel — подпись пустого значения (по умолчанию «Все»), defaultValue — выбранное значение при открытии.
 // fixedQuery — всегда добавляется к запросу списка (например building_id).
 // fixed — всегда добавляется к телу при создании/сохранении.
@@ -78,6 +79,30 @@ export function createCrudList({
           load();
         },
       }).element;
+    }
+    if (f.type === 'checkboxes') {
+      const button = el('button', { type: 'button', class: 'btn', onclick: () => {
+        const selected = new Set((filterValues[f.name] || '').split(','));
+        const options = f.options.map(({ value, label }) => {
+          const input = el('input', { type: 'checkbox', value, checked: selected.has(value) });
+          return { input, node: el('label', { class: 'field-checkbox-label' }, [input, label]) };
+        });
+        const form = el('form', { class: 'form', onsubmit: (event) => {
+          event.preventDefault();
+          const values = options.filter(({ input }) => input.checked).map(({ input }) => input.value);
+          filterValues[f.name] = values.join(',');
+          button.textContent = values.length ? `${f.label} (${values.length})` : f.label;
+          modal.close();
+          offset = 0;
+          filtersChanged();
+          load();
+        } }, [
+          el('div', { class: 'checkbox-group' }, options.map(({ node }) => node)),
+          el('button', { type: 'submit', class: 'btn btn-primary' }, 'Применить'),
+        ]);
+        const modal = openModal({ title: f.label, content: form });
+      } }, f.label);
+      return button;
     }
     let input;
     if (f.type === 'select') {
