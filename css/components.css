@@ -1634,9 +1634,20 @@ a.account-link:hover { text-decoration: underline; }
     width: auto;
     max-width: none;
     max-height: none;
+    height: auto !important;
     overflow: visible;
     box-shadow: none;
     border-radius: 0;
+  }
+  body.print-modal .modal-dialog--full-screen .modal-body {
+    flex: none;
+    min-height: 0;
+    height: auto;
+    overflow: visible !important;
+  }
+  body.print-modal .data-table-wrap {
+    overflow: visible !important;
+    break-inside: auto;
   }
   body.print-modal .modal-close,
   body.print-modal .no-print {
@@ -1646,6 +1657,13 @@ a.account-link:hover { text-decoration: underline; }
     display: block;
   }
   body.print-modal .data-table tr {
+    break-inside: avoid;
+  }
+  body.print-modal .data-table thead {
+    display: table-header-group;
+  }
+  body.print-modal .outgoing-report-chart-content,
+  body.print-modal .outgoing-report-total {
     break-inside: avoid;
   }
 }
