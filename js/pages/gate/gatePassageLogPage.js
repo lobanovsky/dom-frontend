@@ -41,7 +41,9 @@ export function gatePassageLogPage(container) {
   let sequence = 0;
   let syncing = false;
   let devicesByID = new Map();
+  let phoneTimer;
   const date = el('input', { type: 'date', value: moscowDate.format(new Date()), required: true });
+  const phone = el('input', { type: 'search', inputmode: 'tel', placeholder: 'Например, 930' });
   const deviceOptions = el('div', { class: 'passage-device-options', role: 'group', 'aria-labelledby': 'passage-device-label' });
   const deviceFilter = el('div', { class: 'field', hidden: true }, [
     el('span', { id: 'passage-device-label' }, 'Проезд'), deviceOptions,
@@ -61,11 +63,17 @@ export function gatePassageLogPage(container) {
     sync();
   } }, [
     el('label', { class: 'field' }, [el('span', {}, 'Дата'), date]),
+    el('label', { class: 'field' }, [el('span', {}, 'Телефон'), phone]),
     deviceFilter,
     syncButton,
   ]);
   deviceOptions.addEventListener('change', () => { protectLastDevice(); syncStatus.hidden = true; refresh(); });
   date.addEventListener('change', () => { syncStatus.hidden = true; if (date.validity.valid) refresh(); });
+  phone.addEventListener('input', () => {
+    syncStatus.hidden = true;
+    clearTimeout(phoneTimer);
+    phoneTimer = setTimeout(refresh, 250);
+  });
   container.replaceChildren(el('div', { class: 'page' }, [
     el('h1', {}, 'Журнал въездов и выездов'), filters, syncStatus, host, pager.element,
   ]));
@@ -131,8 +139,9 @@ export function gatePassageLogPage(container) {
     pager.setLoading();
     host.replaceChildren(el('p', { role: 'status' }, 'Загрузка…'));
     try {
+      const phoneDigits = phone.value.replace(/\D/g, '');
       const { items, devices, hasMore } = await client.get('/api/v1/gate-access/passage-log', {
-        query: { date: date.value, device: selectedDevices(), limit: pageSize, offset },
+        query: { date: date.value, device: selectedDevices(), phone: phoneDigits, limit: pageSize, offset },
       });
       if (current !== sequence) return;
       devicesByID = new Map(devices.map((item) => [item.id, item]));
