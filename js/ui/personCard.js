@@ -8,6 +8,10 @@ import { definitionList } from '../pages/common.js';
 import { describeApiError } from '../lib/apiErrors.js';
 import { formatDate, formatPhone, personName } from '../lib/format.js';
 import { canWrite } from '../lib/permissions.js';
+import { renderTable } from './table.js';
+import { premisesKinds, label } from '../lib/labels.js';
+import { formatArea, formatShare } from '../lib/format.js';
+import { buildingLabelOf } from '../lib/buildings.js';
 
 // Контакты по одному на строку, первый — основной; ссылки открывают почту/звонок.
 function contactList(items, hrefPrefix, hrefOf = (s) => s, textOf = (s) => s) {
@@ -27,22 +31,23 @@ const phoneHref = (s) => {
 
 // Карточка физлица: контакты и дата рождения, «Изменить» открывает форму.
 // onChanged(person) вызывается после сохранения, чтобы страница обновила имена и контакты.
-export function openPersonCard(id, { onChanged } = {}) {
+export function openPersonCard(id, { onChanged, showPropertiesInline = false } = {}) {
   const body = el('div', {}, el('div', { class: 'table-status' }, 'Загрузка…'));
-  const modal = openModal({ title: 'Физлицо', content: body });
+  const modal = openModal({ title: 'Физлицо', content: body, wide: showPropertiesInline });
+  if (showPropertiesInline) modal.dialog.classList.add('modal-dialog--xl');
 
   function showError(err) {
     if (err.status === 0 || err.status >= 500) return modal.close(); // глобальный тост уже показан клиентом
     body.replaceChildren(el('div', { class: 'table-status table-status-error' }, describeApiError(err).message));
   }
 
-  function render(person) {
+  function render(person, properties = []) {
     const actions = [
-      el('button', {
+      !showPropertiesInline ? el('button', {
         type: 'button',
         class: 'btn btn-ghost',
         onclick: () => openPropertiesDialog({ title: `Недвижимость: ${personName(person)}`, load: () => personsApi.properties(person.id) }),
-      }, 'Недвижимость'),
+      }, 'Недвижимость') : null,
     ];
     if (canWrite()) {
       actions.unshift(el('button', { type: 'button', class: 'btn', onclick: () => edit(person) }, 'Изменить'));
@@ -55,10 +60,19 @@ export function openPersonCard(id, { onChanged } = {}) {
         ['Телефоны', contactList(person.phones, 'tel:', phoneHref, formatPhone)],
         ['Email', contactList(person.emails, 'mailto:')],
       ]),
+      showPropertiesInline ? el('section', { class: 'person-card-properties' }, [
+        el('h3', {}, 'Недвижимость'),
+        properties.length ? renderTable({ rows: properties, columns: [
+          { key: 'premises', label: 'Объект', primary: true, render: (row) => el('a', { href: `/premises/${row.premises_id}`, onclick: () => modal.close() }, `${label(premisesKinds, row.premises_kind)} № ${row.premises_number}`) },
+          { key: 'building', label: 'Дом', render: buildingLabelOf },
+          { key: 'total_area', label: 'Площадь', render: (row) => formatArea(row.total_area) },
+          { key: 'share', label: 'Доля', render: (row) => formatShare(row.share_num, row.share_den) },
+        ], getRowKey: (row) => row.ownership_id }) : el('p', { class: 'muted' }, 'Действующих объектов недвижимости нет'),
+      ]) : null,
       person.phones?.length || person.emails?.length || person.birth_date
         ? null
         : el('p', { class: 'section-note' }, 'Контакты не указаны'),
-      el('div', { class: 'form-actions' }, actions),
+      el('div', { class: 'form-actions' }, actions.filter(Boolean)),
     ].filter(Boolean));
   }
 
@@ -75,6 +89,10 @@ export function openPersonCard(id, { onChanged } = {}) {
     });
   }
 
-  personsApi.get(id).then(render, showError);
+  if (showPropertiesInline) {
+    Promise.all([personsApi.get(id), personsApi.properties(id)]).then(([person, { items = [] }]) => render(person, items), showError);
+  } else {
+    personsApi.get(id).then(render, showError);
+  }
   return modal;
 }

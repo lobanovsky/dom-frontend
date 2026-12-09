@@ -14,6 +14,7 @@ import { openModal } from '../../ui/modal.js';
 import { confirmDialog } from '../../ui/confirmDialog.js';
 import { toast } from '../../ui/toast.js';
 import { radioFilter } from '../../ui/radioFilter.js';
+import { openPersonCard } from '../../ui/personCard.js';
 
 const kinds = [['apartment','Квартира'],['commercial','Коммерческое помещение'],['parking_space','Машиноместо']];
 const selectorKinds = [['','Все'], ...kinds];
@@ -377,12 +378,17 @@ export async function gateAccessViewPage(container) {
       if(!ownersByPremises.has(p.id)) {
         ownersByPremises.set(p.id, editable ? premisesApi.ownerships(p.id).then(({items=[]})=>items
           .filter((owner)=>isActiveOn(owner.valid_from,owner.valid_to,today))
-          .map((owner)=>owner.owner_name).filter(Boolean))
-          : client.get(`/api/v1/gate-access/scheme/premises/${p.id}/owners`).then(({ items }) => items));
+          .map((owner)=>({name:owner.owner_name,personId:owner.person_id})).filter((owner)=>owner.name))
+          : client.get(`/api/v1/gate-access/scheme/premises/${p.id}/owners`).then(({ items }) => items.map((name)=>({name,personId:null}))));
       }
       const owners=await ownersByPremises.get(p.id);
       if(selected?.id!==p.id||!line.isConnected)return;
-      line.textContent=`Собственник: ${owners.length?owners.join(', '):'не указан'}`;
+      line.replaceChildren('Собственник: ', ...(owners.length ? owners.flatMap((owner,index)=>[
+        index ? ', ' : '',
+        editable && owner.personId
+          ? el('button',{type:'button',class:'link-button',onclick:()=>openPersonCard(owner.personId,{showPropertiesInline:true})},owner.name)
+          : owner.name,
+      ]) : ['не указан']));
     } catch {
       ownersByPremises.delete(p.id);
       if(selected?.id===p.id&&line.isConnected)line.textContent='Собственник: не удалось загрузить';
