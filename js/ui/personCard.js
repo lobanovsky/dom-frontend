@@ -49,7 +49,7 @@ export function openPersonCard(id, { onChanged, showPropertiesInline = false } =
         onclick: () => openPropertiesDialog({ title: `Недвижимость: ${personName(person)}`, load: () => personsApi.properties(person.id) }),
       }, 'Недвижимость') : null,
     ];
-    if (canWrite()) {
+    if (canWrite() && !showPropertiesInline) {
       actions.unshift(el('button', { type: 'button', class: 'btn', onclick: () => edit(person) }, 'Изменить'));
     }
     // replaceChildren превращает null в текст «null», поэтому пустые узлы отфильтровываем.
