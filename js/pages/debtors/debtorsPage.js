@@ -8,6 +8,7 @@ import { monthLabel } from '../../lib/format.js';
 import { openModal } from '../../ui/modal.js';
 import { saveFile } from '../../ui/saveFile.js';
 import { canWrite } from '../../lib/permissions.js';
+import { openPersonCard } from '../../ui/personCard.js';
 
 const categories = [
   ['utilities:apartment', 'Квартиры · ЖКУ'],
@@ -33,6 +34,19 @@ function categoryLabel(row) {
       : 'Коммерческое помещение';
   const purpose = row.purpose === 'capital_repair' ? 'капремонт' : 'ЖКУ';
   return `${kind} · ${purpose}`;
+}
+
+function ownerCell(row) {
+  const owners = row.holders?.length
+    ? row.holders
+    : (row.holder_names || []).map((name) => ({ name }));
+  if (!owners.length) return 'Не указан';
+  return el('div', { class: 'person-record' }, owners.flatMap((owner, index) => [
+    index ? ', ' : '',
+    owner.person_id
+      ? el('button', { type: 'button', class: 'link-button', onclick: () => openPersonCard(owner.person_id, { showPropertiesInline: true }) }, owner.name)
+      : owner.name,
+  ]));
 }
 
 export async function debtorsPage(container) {
@@ -178,7 +192,7 @@ export async function debtorsPage(container) {
         el('td', {}, row.premises_id ? el('a', { href: `/premises/${row.premises_id}` }, row.account_number) : row.account_number),
         el('td', {}, row.premises_number || 'Не найдено'),
         el('td', {}, categoryLabel(row)),
-        el('td', {}, (row.holder_names || []).join(', ') || 'Не указан'),
+        el('td', {}, ownerCell(row)),
         el('td', {}, (row.phones || []).map(formatPhone).join(', ') || '—'),
         el('td', {}, (row.emails || []).join(', ') || '—'),
         el('td', { class: 'numeric' }, el('strong', {}, formatMoney(Number(row.debt)))),
