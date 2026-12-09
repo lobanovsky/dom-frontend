@@ -9,6 +9,7 @@ import { openModal } from '../../ui/modal.js';
 import { saveFile } from '../../ui/saveFile.js';
 import { canWrite } from '../../lib/permissions.js';
 import { openPersonCard } from '../../ui/personCard.js';
+import { renderTable } from '../../ui/table.js';
 
 const categories = [
   ['utilities:apartment', 'Квартиры · ЖКУ'],
@@ -47,6 +48,93 @@ function ownerCell(row) {
       ? el('button', { type: 'button', class: 'link-button', onclick: () => openPersonCard(owner.person_id, { showPropertiesInline: true }) }, owner.name)
       : owner.name,
   ]));
+}
+
+function openDebtorsReport({ period, rows, selectedCategories, search }) {
+  const content = el('div');
+  const modal = openModal({ title: 'Отчёт по должникам', content, wide: true });
+  modal.dialog.classList.add('modal-dialog--xl', 'modal-dialog--full-screen');
+  const page = el('div', { class: 'page outgoing-report' });
+  const printButton = el('button', { type: 'button', class: 'btn no-print', onclick: () => {
+    const previousTitle = document.title;
+    document.body.classList.add('print-modal');
+    document.title = 'Отчёт по должникам';
+    try { window.print(); }
+    finally {
+      document.title = previousTitle;
+      document.body.classList.remove('print-modal');
+    }
+  } }, 'Печать / Сохранить в PDF');
+  page.append(el('div', { class: 'section-header' }, printButton));
+
+  const selectedLabels = categories.filter(([value]) => selectedCategories.includes(value)).map(([, label]) => label);
+  const description = [
+    `Период: ${monthLabel(period)}`,
+    `Категории: ${selectedLabels.length === categories.length ? 'все' : selectedLabels.join(', ')}`,
+    search ? `Поиск: ${search}` : null,
+  ].filter(Boolean).join(' · ');
+  page.append(el('p', { class: 'muted outgoing-report-filters' }, `Фильтр: ${description}`));
+
+  const grouped = new Map();
+  for (const row of rows) {
+    const key = categoryOf(row);
+    if (!grouped.has(key)) grouped.set(key, { name: categories.find(([value]) => value === key)?.[1] || key, count: 0, amount: 0 });
+    const item = grouped.get(key);
+    item.count += 1;
+    item.amount += Number(row.debt || 0);
+  }
+  const reportRows = [...grouped.values()].sort((a, b) => b.amount - a.amount);
+  const total = reportRows.reduce((sum, row) => sum + row.amount, 0);
+  const colors = reportRows.map((_, index) => `hsl(${Math.round(index * 360 / Math.max(reportRows.length, 1))} 62% 52%)`);
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', '0 0 240 240');
+  svg.setAttribute('aria-hidden', 'true');
+  const positiveTotal = reportRows.reduce((sum, row) => sum + Math.max(row.amount, 0), 0);
+  if (!positiveTotal) {
+    const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+    circle.setAttribute('cx', '120'); circle.setAttribute('cy', '120'); circle.setAttribute('r', '115'); circle.setAttribute('fill', '#d9dee7');
+    svg.append(circle);
+  } else if (reportRows.filter((row) => row.amount > 0).length === 1) {
+    const index = reportRows.findIndex((row) => row.amount > 0);
+    const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+    circle.setAttribute('cx', '120'); circle.setAttribute('cy', '120'); circle.setAttribute('r', '115'); circle.setAttribute('fill', colors[index]);
+    svg.append(circle);
+  } else {
+    let angle = -90;
+    reportRows.forEach((row, index) => {
+      if (row.amount <= 0) return;
+      const nextAngle = angle + row.amount / positiveTotal * 360;
+      const radians = (degrees) => degrees * Math.PI / 180;
+      const x1 = 120 + 115 * Math.cos(radians(angle));
+      const y1 = 120 + 115 * Math.sin(radians(angle));
+      const x2 = 120 + 115 * Math.cos(radians(nextAngle));
+      const y2 = 120 + 115 * Math.sin(radians(nextAngle));
+      const sector = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      sector.setAttribute('d', `M 120 120 L ${x1} ${y1} A 115 115 0 ${nextAngle - angle > 180 ? 1 : 0} 1 ${x2} ${y2} Z`);
+      sector.setAttribute('fill', colors[index]);
+      sector.setAttribute('stroke', '#fff');
+      sector.setAttribute('stroke-width', '1');
+      svg.append(sector);
+      angle = nextAngle;
+    });
+  }
+  const pie = el('div', { class: 'outgoing-report-pie', role: 'img', 'aria-label': 'Круговая диаграмма задолженности по категориям' }, [svg,
+    el('div', { class: 'outgoing-report-pie-center' }, [el('strong', {}, formatMoney(total)), el('span', {}, `${rows.length} должников`)]),
+  ]);
+  const legend = el('ul', { class: 'outgoing-report-legend' }, reportRows.map((row, index) => el('li', {}, [
+    el('span', { class: 'outgoing-report-swatch', style: `background:${colors[index]}` }),
+    el('span', { class: 'outgoing-report-legend-name' }, row.name),
+    el('strong', {}, formatMoney(row.amount)),
+  ])));
+  const chart = el('section', { class: 'outgoing-report-chart' }, [el('h2', {}, 'Распределение задолженности по категориям'), el('div', { class: 'outgoing-report-chart-content' }, [pie, legend])]);
+  const table = renderTable({ rows: reportRows, columns: [
+    { key: 'name', label: 'Категория', primary: true },
+    { key: 'count', label: 'Должников' },
+    { key: 'amount', label: 'Сумма долга', render: (row) => formatMoney(row.amount) },
+  ], emptyMessage: 'По выбранным условиям должников нет.' });
+  page.append(chart, el('h2', { class: 'outgoing-report-table-title' }, 'Задолженность по категориям'), table,
+    el('div', { class: 'outgoing-report-total' }, `Итого: ${formatMoney(total)} · ${rows.length} должников`));
+  content.replaceChildren(page);
 }
 
 export async function debtorsPage(container) {
@@ -90,6 +178,9 @@ export async function debtorsPage(container) {
   const periodInput = el('input', { type: 'month', class: 'form-control', value: currentMonth(), 'aria-label': 'Месяц отчёта' });
   const uploadButton = el('button', { type: 'button', class: 'btn btn-primary', onclick: () => upload(fileInput.files?.[0], periodInput.value, uploadButton) }, 'Загрузить Excel');
   const searchInput = el('input', { type: 'search', class: 'form-control', placeholder: 'Лицевой счёт, помещение, ФИО, телефон или email', oninput: () => { search = searchInput.value.trim().toLocaleLowerCase('ru'); render(); } });
+  const reportButton = el('button', { type: 'button', class: 'btn', disabled: true, onclick: () => {
+    openDebtorsReport({ period: selectedPeriod, rows: filteredRows(), selectedCategories: [...selectedCategories], search: searchInput.value.trim() });
+  } }, 'Сформировать отчёт');
   const categoryHint = el('span', { class: 'field-help', role: 'status', 'aria-live': 'polite' }, 'Выберите одну или несколько категорий. Оставьте выбранной минимум одну.');
   const categoryFilters = el('div', { class: 'debtors-category-filters', role: 'group', 'aria-label': 'Категории должников' }, categories.map(([value, label]) => {
     const checkbox = el('input', { type: 'checkbox', checked: true, onchange: () => {
@@ -144,6 +235,7 @@ export async function debtorsPage(container) {
         selectedPeriod = '';
         rows = [];
         exportButton.disabled = true;
+        reportButton.disabled = true;
         undoButton.disabled = true;
         render();
         return;
@@ -159,15 +251,27 @@ export async function debtorsPage(container) {
   }
 
   async function loadRows() {
+    reportButton.disabled = true;
     if (!selectedPeriod) { rows = []; render(); return; }
     output.replaceChildren(el('p', { class: 'muted' }, 'Загрузка списка должников…'));
     try {
       const result = await debtorsApi.list(selectedPeriod);
       rows = result.items;
+      reportButton.disabled = false;
       render();
     } catch (error) {
+      rows = [];
       output.replaceChildren(el('div', { class: 'card empty-state' }, describeApiError(error).message));
     }
+  }
+
+  function filteredRows() {
+    return rows.filter((row) => {
+      if (!selectedCategories.has(categoryOf(row))) return false;
+      if (!search) return true;
+      const text = [row.account_number, row.premises_number, ...(row.holder_names || []), ...(row.phones || []), ...(row.emails || [])].join(' ').toLocaleLowerCase('ru');
+      return text.includes(search);
+    });
   }
 
   function render() {
@@ -175,12 +279,7 @@ export async function debtorsPage(container) {
       output.replaceChildren(el('div', { class: 'card empty-state' }, 'Отчёты о задолженности ещё не загружены.'));
       return;
     }
-    const filtered = rows.filter((row) => {
-      if (!selectedCategories.has(categoryOf(row))) return false;
-      if (!search) return true;
-      const text = [row.account_number, row.premises_number, ...(row.holder_names || []), ...(row.phones || []), ...(row.emails || [])].join(' ').toLocaleLowerCase('ru');
-      return text.includes(search);
-    });
+    const filtered = filteredRows();
     const total = filtered.reduce((sum, row) => sum + Number(row.debt || 0), 0);
     const summary = el('div', { class: 'electricity-total' }, [
       el('div', {}, [el('span', {}, `Должников: ${filtered.length}`), el('small', {}, `Данные на ${selectedPeriod ? monthLabel(selectedPeriod) : '—'}`)]),
@@ -202,7 +301,7 @@ export async function debtorsPage(container) {
   }
 
   page.append(
-    el('div', { class: 'section-header' }, [el('h1', {}, 'Должники'), el('div', { class: 'header-actions debtors-header-actions' }, [periodSelect, editable ? undoButton : null, exportButton])]),
+    el('div', { class: 'section-header' }, [el('h1', {}, 'Должники'), el('div', { class: 'header-actions debtors-header-actions' }, [periodSelect, editable ? undoButton : null, exportButton, reportButton])]),
     editable ? el('div', { class: 'card debtors-import-card' }, [
       el('p', { class: 'muted' }, 'Загрузите Excel-отчёт из «Домовладельца». Берётся столбец «Долг на конец»; в список попадают только положительные долги. Повторная загрузка месяца заменит его снимок.'),
       el('div', { class: 'debtors-upload-controls' }, [periodInput, fileInput, uploadButton]),
