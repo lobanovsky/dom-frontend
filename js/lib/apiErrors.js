@@ -28,6 +28,10 @@ const GATE_ERRORS = {
   "gate: invalid filters": "Проверьте фильтры списка заявок.",
 };
 
+const RESIDENT_REQUEST_ERRORS = {
+  'resident request must be rejected before deletion': 'Удалить можно только отклонённую заявку.',
+};
+
 const REASONS = [
   [/^must be active m3 tariffs of the same organization$/, 'Выберите действующие тарифы на воду и водоотведение в м³ одной организации'],
   [/^water and sewer tariffs are required$/, 'Выберите тарифы на воду и водоотведение'],
@@ -341,6 +345,7 @@ export function describeApiError(err, { action = 'save' } = {}) {
   m = raw.match(/^row (\d+): (.+)$/);
   if (m) return { field: null, message: `Строка ${m[1]}: ${describeApiError(new Error(m[2])).message}` };
   if (GATE_ERRORS[raw]) return { field: null, message: GATE_ERRORS[raw] };
+  if (RESIDENT_REQUEST_ERRORS[raw]) return { field: null, message: RESIDENT_REQUEST_ERRORS[raw] };
   if (raw === 'not found') return { field: null, message: 'Запись не найдена' };
   if (raw === 'service purpose does not match account purpose') return { field: null, message: 'Тип лицевого счёта не подходит услуге (например, услуга капремонта для счёта ЖКУ)' };
   if (raw === 'service is not available for this premises kind') return { field: null, message: 'Услуга не применяется к этому виду помещений' };

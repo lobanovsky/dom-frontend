@@ -88,7 +88,7 @@ export async function residentRequestsPage(container) {
       host.replaceChildren(renderTable({ rows: items,
         rowActions: (r) => [
           el('button', { type: 'button', class: 'btn btn-sm', onclick: () => open(r.id) }, 'Просмотреть'),
-          ...(admin ? [el('button', { type: 'button', class: 'btn btn-sm btn-danger', onclick: () => remove(r) }, 'Удалить')] : []),
+          ...(admin && r.status === 'rejected' ? [el('button', { type: 'button', class: 'btn btn-sm btn-danger', onclick: () => remove(r) }, 'Удалить')] : []),
         ],
         emptyMessage: 'Заявок по этим условиям нет', columns: [
         { key: 'id', primary: true, label: '№', render: (r) => el('button', { type: 'button', class: 'link-button', onclick: () => open(r.id) }, String(r.id)) },
