@@ -155,7 +155,7 @@ export async function gateAccessViewPage(container) {
         el('thead',{},el('tr',{},[...(showVehicle ? ['Автомобиль'] : []), 'Зона','Основание','ФИО / имя','Статус в Dom','Устройство'].map((label)=>el('th',{},label)))),
         el('tbody',{},items.map((item)=>el('tr',{},[
           showVehicle ? el('td', {}, gateVehicleLabel(item)) : null,
-          el('td',{},item.zone==='parking'?'Паркинг':'Двор'),
+          el('td',{},gateZoneLabel(item)),
           el('td',{},item.source==='service'?'Служебный доступ':el('button',{type:'button',class:'gate-phone-lookup-link',onclick:()=>openLookupPremise(item)},item.location)),
           el('td',{},item.name||'—'),
           el('td',{},[statusLabel(item),item.sync_error?el('div',{class:'form-error'},item.sync_error):null].filter(Boolean)),
