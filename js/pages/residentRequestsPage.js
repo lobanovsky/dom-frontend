@@ -1,9 +1,12 @@
 import { canManageGate, isAdmin } from '../lib/permissions.js';
+import { describeApiError } from '../lib/apiErrors.js';
 import { definitionList } from './common.js';
 import { el } from '../lib/dom.js';
 import { client } from '../api/client.js';
 import { buildingsApi } from '../api/resources.js';
 import { openModal } from '../ui/modal.js';
+import { confirmDialog } from '../ui/confirmDialog.js';
+import { toast } from '../ui/toast.js';
 import { renderTable } from '../ui/table.js';
 import { createPager } from '../ui/pager.js';
 import { loadPageSize, savePageSize } from '../lib/pageSize.js';
@@ -24,6 +27,7 @@ const option = (value, label) => el('option', { value }, label);
 
 export async function residentRequestsPage(container) {
   const editable = canManageGate();
+  const admin = isAdmin();
   let offset = 0;
   let pageSize = loadPageSize();
   const pager = createPager({
@@ -82,7 +86,10 @@ export async function residentRequestsPage(container) {
       if (current !== sequence) return;
       if (!items.length && start > 0) { offset = Math.max(0, start - limit); return load(); }
       host.replaceChildren(renderTable({ rows: items,
-        rowActions: (r) => [el('button', { type: 'button', class: 'btn btn-sm', onclick: () => open(r.id) }, 'Просмотреть')],
+        rowActions: (r) => [
+          el('button', { type: 'button', class: 'btn btn-sm', onclick: () => open(r.id) }, 'Просмотреть'),
+          ...(admin ? [el('button', { type: 'button', class: 'btn btn-sm btn-danger', onclick: () => remove(r) }, 'Удалить')] : []),
+        ],
         emptyMessage: 'Заявок по этим условиям нет', columns: [
         { key: 'id', primary: true, label: '№', render: (r) => el('button', { type: 'button', class: 'link-button', onclick: () => open(r.id) }, String(r.id)) },
         { key: 'created_at', label: 'Дата (МСК)', render: (r) => date(r.created_at) },
@@ -95,6 +102,23 @@ export async function residentRequestsPage(container) {
       pager.update({ offset: start, count: items.length, limit, hasMore: more });
     } catch (error) {
       if (current === sequence) host.replaceChildren(el('p', { role: 'alert' }, error.message));
+    }
+  }
+
+  async function remove(request) {
+    const confirmed = await confirmDialog({
+      title: 'Удалить заявку от жителя',
+      message: `Удалить заявку № ${request.id} без возможности восстановления?`,
+      confirmLabel: 'Удалить',
+      danger: true,
+    });
+    if (!confirmed) return;
+    try {
+      await client.delete(`${path}/${request.id}`);
+      toast.success(`Заявка № ${request.id} удалена.`);
+      await load();
+    } catch (error) {
+      toast.error(describeApiError(error).message);
     }
   }
 
