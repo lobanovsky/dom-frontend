@@ -5,6 +5,8 @@ import { describeApiError } from '../../lib/apiErrors.js';
 import { loadPageSize, savePageSize } from '../../lib/pageSize.js';
 import { createPager } from '../../ui/pager.js';
 import { openModal } from '../../ui/modal.js';
+import { confirmDialog } from '../../ui/confirmDialog.js';
+import { toast } from '../../ui/toast.js';
 import { renderTable } from '../../ui/table.js';
 import { catalogPath, vehicleKindLabels, vehicleKindSelect } from './catalogVehiclePicker.js';
 
@@ -46,7 +48,10 @@ export function gateCatalogPage(container) {
         { key: 'brand', label: 'Марка', render: (row) => row.brand || '—' },
         { key: 'kind', label: 'Тип', render: (row) => vehicleKindLabels[row.kind] || vehicleKindLabels.car },
         ...(editable ? [{ key: 'needs_review', label: 'Проверка', render: (row) => row.needs_review ? el('span', { class: 'badge badge-warning' }, 'Марка требует проверки') : '—' }] : []),
-      ], rowActions: editable ? (row) => [el('button', { type: 'button', class: 'btn btn-sm', onclick: () => edit(row) }, 'Изменить')] : null }));
+      ], rowActions: editable ? (row) => [
+        el('button', { type: 'button', class: 'btn btn-sm', onclick: () => edit(row) }, 'Изменить'),
+        el('button', { type: 'button', class: 'btn btn-sm btn-danger', onclick: () => remove(row) }, 'Удалить'),
+      ] : null }));
       pager.update({ offset, count: rows.length, limit: pageSize, hasMore: items.length > pageSize });
     } catch (error) {
       if (current === sequence) host.replaceChildren(el('p', { role: 'alert' }, describeApiError(error).message));
@@ -78,5 +83,23 @@ export function gateCatalogPage(container) {
       error, save,
     ]);
     const modal = openModal({ title: 'Автомобиль', content: form });
+  }
+
+  async function remove(row) {
+    const name = [row.plate_number, row.brand].filter(Boolean).join(' · ') || 'автомобиль без номера';
+    const confirmed = await confirmDialog({
+      title: 'Удалить автомобиль из каталога',
+      message: `Удалить «${name}»? Автомобиль можно удалить, только если он не используется в списках собственников и служебных доступах.`,
+      confirmLabel: 'Удалить',
+      danger: true,
+    });
+    if (!confirmed) return;
+    try {
+      await client.delete(`${catalogPath}/${row.id}`);
+      toast.success('Автомобиль удалён из каталога.');
+      await load();
+    } catch (error) {
+      toast.error(describeApiError(error).message);
+    }
   }
 }

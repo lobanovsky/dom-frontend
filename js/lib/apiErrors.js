@@ -6,6 +6,7 @@ import { ApiError } from '../api/client.js';
 
 const GATE_ERRORS = {
   'gate: vehicle is linked to access or unavailable': 'Автомобиль связан с заявкой или доступом. Сначала уберите его из этой связи.',
+  'gate: catalog vehicle is in use': 'Автомобиль используется в списке собственника или служебном доступе, поэтому удалить его нельзя.',
   'already exists: gate_vehicle_catalog_plate_uq': 'В каталоге уже есть автомобиль с таким госномером.',
 
   'premises_ids: select 1 to 50 properties': 'Выберите хотя бы один объект недвижимости (не более 50).',
