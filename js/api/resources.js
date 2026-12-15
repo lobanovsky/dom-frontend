@@ -293,6 +293,7 @@ export const paymentAssignmentsApi = {
 
 // Управление кабинетами собственников, доступно только администратору.
 export const residentAccessApi = {
+ usage: () => client.get('/api/v1/resident-access/usage'),
  list: (ids) => client.get('/api/v1/resident-access', { query: { person_ids: ids.join(',') } }),
  get: (id) => client.get(`/api/v1/resident-access/${id}`),
  update: (id, body) => client.put(`/api/v1/resident-access/${id}`, body),

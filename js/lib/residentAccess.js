@@ -21,3 +21,14 @@ export async function attachResidentAccess(items, load) {
     return items.map((p) => ({ ...p, resident_access: null }));
   }
 }
+
+export const usageGroups = [
+  { value: 'owners', label: 'Все собственники' },
+  { value: 'entered', label: 'Входили' },
+  { value: 'never', label: 'Не входили' },
+  { value: 'missing_email', label: 'Без доступа из-за отсутствия email' },
+];
+
+export function usagePercent(count, total) {
+  return total ? (count / total).toLocaleString('ru-RU', { style: 'percent', maximumFractionDigits: 1 }) : '—';
+}

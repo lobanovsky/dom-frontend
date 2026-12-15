@@ -31,7 +31,7 @@ import { radioFilter } from './radioFilter.js';
 export function createCrudList({
   api, columns, fields, watch, filters = [], fixedQuery = {}, fixed = {},
   entityTitle, addLabel = 'Добавить', emptyMessage, deleteMessage = (row) => 'Удалить запись?',
-  canEdit = canWrite(), canEditRows = canEdit, canAdd = true, extraActions, groupBy, rowClass, newDefaults = {}, onReorder, selection, formInitialFocus,
+  canEdit = canWrite(), canEditRows = canEdit, canAdd = true, extraActions, groupBy, rowClass, newDefaults = {}, onReorder, selection, formInitialFocus, onChanged,
 }) {
   let offset = 0;
   let pageSize = loadPageSize();
@@ -147,6 +147,11 @@ export function createCrudList({
     return el('div', { class: f.type === 'select' || f.type === 'date' || f.type === 'month' ? 'field' : 'field field--search' }, [el('label', { for: id }, f.label), input]);
   }
 
+  function afterChange() {
+    onChanged?.();
+    return load();
+  }
+
   function openForm(row) {
     openEntityForm({
       title: row ? `${entityTitle}: редактирование` : `${entityTitle}: новая запись`,
@@ -157,7 +162,7 @@ export function createCrudList({
       initialFocus: row ? undefined : formInitialFocus,
       fixed,
       save: (body) => (row ? api.update(row.id, body) : api.create(body)),
-      onSaved: () => load(),
+      onSaved: afterChange,
     });
   }
 
@@ -172,7 +177,7 @@ export function createCrudList({
     try {
       await api.remove(row.id);
       toast.success('Удалено. Восстановить можно в «Удалённые»');
-      load();
+      afterChange();
     } catch (err) {
       if (err.status !== 0 && err.status < 500) toast.error(describeApiError(err, { action: 'delete' }).message);
     }
@@ -182,7 +187,7 @@ export function createCrudList({
     try {
       await api.restore(row.id);
       toast.success('Восстановлено');
-      load();
+      afterChange();
     } catch (err) {
       if (err.status !== 0 && err.status < 500) toast.error(describeApiError(err).message);
     }

@@ -65,7 +65,10 @@ export const GUARD_PATHS = new Set(['/gate-access', '/gate-access/view', '/gate-
 
 export function navFor(role) {
   const visible = (item) => role === 'guard' ? GUARD_PATHS.has(item.href) : !item.adminOnly || role === 'admin';
-  return NAV.map((n) => (n.group ? { ...n, items: n.items.filter(visible) } : n)).filter((n) => (n.group ? n.items.length > 0 && (!n.gateOnly || role === 'admin' || role === 'guard') : visible(n)));
+  return NAV.map((n) => {
+    if (role === 'admin' && n.href === '/persons') return { ...n, label: 'Физлица и ЛК' };
+    return n.group ? { ...n, items: n.items.filter(visible) } : n;
+  }).filter((n) => (n.group ? n.items.length > 0 && (!n.gateOnly || role === 'admin' || role === 'guard') : visible(n)));
 }
 
 // Пункт активен для адреса path. Карточка помещения — часть раздела «Дома».

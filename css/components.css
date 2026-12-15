@@ -1961,3 +1961,30 @@ a.account-link:hover { text-decoration: underline; }
 @media (max-width: 640px) {
   .checkbox-filter-panel { inset-inline: 0 auto; }
 }
+
+.resident-usage h2 { font-size: 1.1rem; margin: 0 0 12px; }
+.resident-usage small { color: var(--color-text-muted); }
+.usage-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 12px;
+  margin-bottom: 8px;
+}
+.usage-card {
+  background: var(--color-surface);
+  color: var(--color-text-muted);
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  padding: 14px 16px;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+.usage-card span:first-child { display: block; margin-bottom: 6px; }
+.usage-card strong { color: var(--color-text); font-size: 1.5rem; margin-right: 10px; }
+.usage-card:hover, .usage-card[aria-pressed="true"] { border-color: var(--color-accent); }
+.usage-card[aria-pressed="true"] { background: #edf5ff; color: var(--color-accent); }
+@media (max-width: 520px) {
+  .usage-cards { grid-template-columns: 1fr 1fr; gap: 8px; }
+  .usage-card { font-size: .875rem; padding: 10px; }
+}

@@ -1,5 +1,5 @@
 import { isAdmin } from '../../lib/permissions.js';
-import { attachResidentAccess } from '../../lib/residentAccess.js';
+import { attachResidentAccess, usageGroups, usagePercent } from '../../lib/residentAccess.js';
 import { residentAccessStatusView } from '../../ui/residentAccessStatus.js';
 import { openResidentAccess } from '../../ui/residentAccess.js';
 import { createCrudList } from '../../ui/crudList.js';
@@ -31,16 +31,52 @@ async function downloadReport() {
 
 export function personsPage(container) {
   const admin = isAdmin();
+  const summary = admin ? el('section', { class: 'resident-usage' }, 'Загрузка статистики…') : null;
+  let request = 0;
+  async function refreshUsage() {
+    const current = ++request;
+    try {
+      const stats = await residentAccessApi.usage();
+      if (current !== request) return;
+      const select = list.element.querySelector('#filter-resident_status');
+      const cards = usageGroups.map(({ value, label }) => el('button', {
+        type: 'button', class: 'usage-card', 'aria-pressed': String(select.value === value),
+        onclick: () => {
+          select.value = select.value === value ? '' : value;
+          select.dispatchEvent(new Event('change'));
+        },
+      }, [
+        el('span', {}, label),
+        el('strong', {}, stats[value]),
+        value === 'owners' ? null : el('span', {}, usagePercent(stats[value], stats.owners)),
+      ]));
+      summary.replaceChildren(
+        el('h2', {}, 'Личный кабинет собственников'),
+        el('div', { class: 'usage-cards' }, cards),
+        el('small', {}, 'Доли от всех действующих собственников-физлиц. Без email — часть группы «Не входили». Нажмите на показатель, чтобы отфильтровать список.'),
+      );
+    } catch {
+      if (current === request) summary.replaceChildren('Статистика недоступна. ', el('button', { type: 'button', class: 'btn btn-sm', onclick: refreshUsage }, 'Повторить'));
+    }
+  }
+
   let invitingOwners = false;
   let inviteOwnersButton;
   const list = createCrudList({
     entityTitle: 'Физлицо',
+    onChanged: admin ? refreshUsage : undefined,
     api: { ...personsApi, list: async (query) => {
+      if (summary) {
+        summary.hidden = Boolean(query.deleted);
+        summary.querySelectorAll('.usage-card').forEach((card, i) => {
+          card.setAttribute('aria-pressed', String(query.resident_status === usageGroups[i].value));
+        });
+      }
       const result = await personsApi.list(query);
       return admin ? { ...result, items: await attachResidentAccess(result.items, residentAccessApi.list) } : result;
     } },
     fields: personFields,
-    filters: [{ name: 'q', label: 'Поиск', type: 'search', placeholder: 'Фамилия, имя, телефон или email' }, ...(admin ? [{ name: 'resident_status', label: 'Личный кабинет', type: 'select', allLabel: 'Все статусы', options: [{ value: 'unissued', label: 'Не выдан' }, { value: 'approved', label: 'Разрешён' }, { value: 'registered', label: 'Зарегистрирован' }, { value: 'used', label: 'Входил' }, { value: 'disabled', label: 'Отключён' }, { value: 'unavailable', label: 'Вход недоступен' }] }] : [])],
+    filters: [{ name: 'q', label: 'Поиск', type: 'search', placeholder: 'Фамилия, имя, телефон или email' }, ...(admin ? [{ name: 'resident_status', label: 'Личный кабинет', type: 'select', allLabel: 'Все статусы', options: [...usageGroups, { value: 'unissued', label: 'Не выдан' }, { value: 'approved', label: 'Разрешён' }, { value: 'registered', label: 'Зарегистрирован' }, { value: 'used', label: 'Входил' }, { value: 'disabled', label: 'Отключён' }, { value: 'unavailable', label: 'Вход недоступен' }] }] : [])],
     columns: [
       { key: 'name', label: 'ФИО', primary: true, render: personName },
       { key: 'birth_date', label: 'Дата рождения', render: (r) => formatDate(r.birth_date) },
@@ -52,7 +88,7 @@ export function personsPage(container) {
       type: 'button',
       class: 'btn btn-ghost btn-sm',
       onclick: () => openPropertiesDialog({ title: `Недвижимость: ${personName(r)}`, load: () => personsApi.properties(r.id) }),
-    }, 'Недвижимость'), el('button', { type: 'button', class: 'btn btn-ghost btn-sm', onclick: () => openResidentAccess(r, { onSaved: () => list.reload() }) }, 'Личный кабинет')] : [],
+    }, 'Недвижимость'), el('button', { type: 'button', class: 'btn btn-ghost btn-sm', onclick: () => openResidentAccess(r, { onSaved: () => { refreshUsage(); return list.reload(); } }) }, 'Личный кабинет')] : [],
     emptyMessage: 'Физлиц не найдено',
     deleteMessage: (r) => `Удалить «${personName(r)}»?`,
   });
@@ -74,6 +110,7 @@ export function personsPage(container) {
       if (!result.invited && !skipped.length) toast.info('Действующих собственников без выданного доступа не найдено.');
       else toast.success(`Приглашений поставлено в очередь: ${result.invited}. Пропущено: ${skipped.length}.`);
       if (skipped.length) showInviteSkips(result.invited, skipped);
+      refreshUsage();
       await list.reload();
     } catch (err) {
       toast.error(describeApiError(err).message);
@@ -101,9 +138,11 @@ export function personsPage(container) {
     });
   }
 
+  if (admin) refreshUsage();
   inviteOwnersButton = admin ? el('button', { type: 'button', class: 'btn', onclick: inviteAllOwners }, 'Пригласить собственников без доступа') : null;
   container.replaceChildren(el('div', { class: 'page' }, [
-    el('div', { class: 'section-header' }, [el('h1', {}, 'Физлица'), el('div', { class: 'header-actions' }, [...(admin ? [inviteOwnersButton] : []), el('button', { type: 'button', class: 'btn', onclick: downloadReport }, 'Отчёт: физлица и недвижимость (PDF)')])]),
+    el('div', { class: 'section-header' }, [el('h1', {}, admin ? 'Физлица и ЛК' : 'Физлица'), el('div', { class: 'header-actions' }, [...(admin ? [inviteOwnersButton] : []), el('button', { type: 'button', class: 'btn', onclick: downloadReport }, 'Отчёт: физлица и недвижимость (PDF)')])]),
+    summary,
     list.element,
   ]));
 }

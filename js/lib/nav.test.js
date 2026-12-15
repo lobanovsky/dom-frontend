@@ -67,3 +67,10 @@ test('охрана видит только въезд, просмотр не в�
  assert.ok(labels('admin').some((n) => n.href === '/gate-access'));
  assert.ok(labels('admin').some((n) => n.href === '/gate-access/view'));
 });
+
+test('только у администратора в названии раздела физлиц указан ЛК', () => {
+  const title = (role) => navFor(role).find((item) => item.href === '/persons')?.label;
+  assert.equal(title('admin'), 'Физлица и ЛК');
+  assert.equal(title('viewer'), 'Физлица');
+  assert.equal(title('guard'), undefined);
+});

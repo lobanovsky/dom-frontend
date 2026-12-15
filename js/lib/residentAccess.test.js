@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { residentAccessStatus, attachResidentAccess } from './residentAccess.js';
+import { residentAccessStatus, attachResidentAccess, usagePercent } from './residentAccess.js';
 
 const allowed = { configured: true, enabled: true, eligible: true, registered: false, account_active: false };
 test('статус различает неизвестные сведения, разрешение, регистрацию и вход', () => {
@@ -28,4 +28,10 @@ test('сбой загрузки не выдаёт неизвестный ста�
   const result = await attachResidentAccess([{ id: 1 }], async () => { throw new Error('offline'); });
   assert.equal(residentAccessStatus(result[0].resident_access).title, 'Не загружен');
   assert.deepEqual(await attachResidentAccess([], () => { throw new Error('unexpected request'); }), []);
+});
+
+test('доли собственников округляются до десятых, пустая база без процента', () => {
+  assert.equal(usagePercent(1, 3).replace(/\s/g, ''), '33,3%');
+  assert.equal(usagePercent(0, 3).replace(/\s/g, ''), '0%');
+  assert.equal(usagePercent(0, 0), '—');
 });
