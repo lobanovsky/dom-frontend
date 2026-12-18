@@ -264,3 +264,8 @@ test('ошибки решений по въезду понятны админи�
  assert.match(describeApiError(err('gate: request status changed')).message, /Статус заявки уже изменился/);
  assert.match(describeApiError(err('gate: property or expiry is no longer eligible')).message, /право собственности утрачено/);
 });
+
+test('при смене назначения ЛС объясняется запрет переноса', () => {
+  assert.equal(describeApiError(err('payment account purpose mismatch')).message,
+    'Перенос между лицевыми счетами ЖКУ и капитального ремонта запрещён.');
+});

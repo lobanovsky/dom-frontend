@@ -2,6 +2,7 @@ import { transferAdjustment } from '../../ui/transferAdjustment.js';
 import { transfersApi } from '../../api/resources.js';
 import { el } from '../../lib/dom.js';
 import { formatMoney, formatDate, formatDateTime } from '../../lib/format.js';
+import { accountPurposes } from '../../lib/labels.js';
 import { numberField, textField } from '../../lib/fields.js';
 import { describeApiError } from '../../lib/apiErrors.js';
 import { entityPicker } from '../../ui/picker.js';
@@ -16,6 +17,10 @@ export function exportWarning(row) {
   return `Готовый реестр${file} останется без изменений. Если он уже загружен во внешнюю систему, скорректируйте зачисление вручную.`;
 }
 
+export function transferFilters(row) {
+  return { purpose: row.personal_account_purpose, status: 'active', exclude_id: row.personal_account_id };
+}
+
 export function transferActions(row, reload, admin) {
   const history = el('a', { href: `/payment-transfers?payment_id=${row.id}` }, 'История переносов');
   if (row.transfer_id) {
@@ -27,13 +32,13 @@ export function transferActions(row, reload, admin) {
       admin ? history : null,
     ])];
   }
-  if (!admin || !row.personal_account_id) return [];
+  if (!admin || !row.personal_account_id || !accountPurposes[row.personal_account_purpose]) return [];
   function open() {
     openEntityForm({
-      title: `Перенос с ЛС ${row.personal_account_number} · ${formatDate(row.payment_date)} · ${formatMoney(row.amount)}`,
+      title: `Перенос с ЛС ${row.personal_account_number} (${accountPurposes[row.personal_account_purpose]}) · ${formatDate(row.payment_date)} · ${formatMoney(row.amount)}`,
       fields: [
         ...(row.export_id ? [{ type: 'section', virtual: true, label: 'Платёж уже выгружен', help: exportWarning(row) }] : []),
-        { type: 'picker', name: 'target_id', label: 'На лицевой счёт', required: true, full: true, component: entityPicker('personal_account'), help: 'Проверьте номер и назначение счёта. Выберите действующий счёт той же организации.' },
+        { type: 'picker', name: 'target_id', label: 'На лицевой счёт', required: true, full: true, component: entityPicker('personal_account', { filters: transferFilters(row) }), help: 'Выберите открытый счёт той же организации. В поиске доступны только счета с тем же назначением.' },
         numberField('amount', 'Сумма переноса, ₽', { required: true, min: 0.01, max: row.amount, step: 0.01, help: 'Для частичного переноса уменьшите сумму.' }),
         textField('reason', 'Основание', { required: true }),
         textField('comment', 'Комментарий', { full: true }),

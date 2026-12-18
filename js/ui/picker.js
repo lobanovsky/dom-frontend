@@ -57,7 +57,7 @@ const KINDS = {
   },
 };
 
-export function entityPicker(kind, { allowCreate = false } = {}) {
+export function entityPicker(kind, { allowCreate = false, filters = {} } = {}) {
   // Поиск по ФИО/названию начинается с двух символов (иначе подходит почти всё); для помещений достаточно одного.
   const spec = { minChars: 2, limit: 10, ...KINDS[kind] };
 
@@ -124,7 +124,7 @@ export function entityPicker(kind, { allowCreate = false } = {}) {
           return;
         }
         try {
-          const { items } = await spec.api.list({ q: text, limit: spec.limit });
+          const { items } = await spec.api.list({ ...filters, q: text, limit: spec.limit });
           if (seq !== requestSeq) return;
           results.replaceChildren(...(items.length
             ? items.map((item) => el('li', {}, el('button', {
