@@ -8,7 +8,7 @@ const rso = NAV.find((n) => n.group === 'РСО');
 test('finance group holds the requested items', () => {
   assert.deepEqual(
     finance.items.map((i) => i.label),
-    ['Входящие', 'Исходящие', 'Реестры', 'Выгрузки', 'Начисления по услугам', 'Должники', 'Корректировки', 'Выписки', 'Банк (Сбер)', 'Почта', 'Контрагенты', 'Правила'],
+    ['Входящие', 'Исходящие', 'Реестры', 'Выгрузки', 'Начисления по услугам', 'Должники', 'Корректировки', 'Выписки', 'Банк (Сбер)', 'Почта', 'Контрагенты', 'Переносы платежей', 'Правила'],
   );
 });
 
@@ -56,7 +56,7 @@ test('viewer menu hides admin-only pages, admin sees all', () => {
   for (const label of ['Должники', 'Вода и водоотведение', 'Электроэнергия']) {
     assert.ok(labels('viewer').includes(label), label);
   }
-  assert.deepEqual(ADMIN_ONLY_PATHS.sort(), ['/gate-access/passage-log', '/gate-access/service', '/gate-access/vehicles', '/gate-access/view', '/payment-rules', '/resident-requests', '/users']);
+  assert.deepEqual(ADMIN_ONLY_PATHS.sort(), ['/gate-access/passage-log', '/gate-access/service', '/gate-access/vehicles', '/gate-access/view', '/payment-rules', '/payment-transfers', '/resident-requests', '/users']);
 });
 
 
@@ -73,4 +73,11 @@ test('только у администратора в названии разд�
   assert.equal(title('admin'), 'Физлица и ЛК');
   assert.equal(title('viewer'), 'Физлица');
   assert.equal(title('guard'), undefined);
+});
+
+test('журнал переносов доступен только администратору', () => {
+  for (const role of ['admin', 'viewer', 'guard']) {
+    const links = navFor(role).flatMap(item => item.items || [item]);
+    assert.equal(links.some(link => link.href === '/payment-transfers'), role === 'admin');
+  }
 });

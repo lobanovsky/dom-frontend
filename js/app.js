@@ -26,6 +26,7 @@ import { premisesKindsPage } from './pages/premisesKinds/premisesKindsPage.js';
 import { kinshipsPage } from './pages/kinships/kinshipsPage.js';
 import { refreshPremisesKinds, refreshKinships } from './api/resources.js';
 import { paymentCategoriesPage } from './pages/payments/paymentCategoriesPage.js';
+import { transfersPage } from './pages/payments/transfers.js';
 import { incomingPaymentsPage } from './pages/payments/incomingPaymentsPage.js';
 import { outgoingPaymentsPage } from './pages/payments/outgoingPaymentsPage.js';
 import { paymentRegistriesPage } from './pages/payments/paymentRegistriesPage.js';
@@ -88,6 +89,7 @@ const routes = [
   { pattern: '/tariffs', mount: tariffsPage },
   { pattern: '/tariffs/:id', mount: tariffPage },
   { pattern: '/bank-accounts', mount: bankAccountsPage },
+  { pattern: '/payment-transfers', mount: adminOnly(transfersPage) },
   { pattern: '/payments/incoming', mount: incomingPaymentsPage },
   { pattern: '/payment-registries', mount: paymentRegistriesPage },
   { pattern: '/payment-exports', mount: paymentExportsPage },

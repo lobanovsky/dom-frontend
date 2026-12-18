@@ -1,3 +1,4 @@
+import { transferActions } from './transfers.js';
 import { el } from '../../lib/dom.js';
 import { openModal } from '../../ui/modal.js';
 import { createCrudList } from '../../ui/crudList.js';
@@ -20,7 +21,7 @@ import { openOutgoingPaymentReport } from './outgoingPaymentReportPage.js';
 // selection — колонка галочек для выгрузки в реестр (ui/exportSelection.js), только на странице «Входящие».
 export function createIncomingList(refs, { fixedQuery = {}, showRegistry = true, compact = false, selection, canEditRows = true } = {}) {
   const fields = incomingPaymentFields({ banks: refs.banks, categories: refs.incomingCategories });
-  return createCrudList({
+  const list = createCrudList({
     entityTitle: 'Платёж',
     addLabel: 'Добавить платёж',
     api: incomingPaymentsApi,
@@ -30,7 +31,8 @@ export function createIncomingList(refs, { fixedQuery = {}, showRegistry = true,
     groupBy: (r) => monthLabel(r.payment_date),
     rowClass: (r) => [seasonRowClass(r), r.attention ? 'row-attention' : null].filter(Boolean).join(' ') || null,
     canAdd: !compact,
-    canEditRows,
+    canEditRows: canEditRows && canWrite(),
+    locked: r => Boolean(r.transfer_id),
     selection,
     filters: compact ? [] : [
       { name: 'bank_account_id', label: 'Счёт', type: 'select', options: bankFilterOptions(refs.banks) },
@@ -48,6 +50,8 @@ export function createIncomingList(refs, { fixedQuery = {}, showRegistry = true,
       { key: 'payer_name', label: 'От кого' },
       { key: 'amount', label: 'Сумма', render: (r) => el('span', { class: 'nowrap' }, formatMoney(r.amount)) },
       { key: 'link', label: 'Лицевой счёт / категория', render: (r) => withExported(withAttention(linkCell(r, refs), r), r) },
+      { key: 'transfer', label: 'Перенос', render: r => r.registry_id && !r.deleted_at
+        ? el('div', { class: 'contact-list' }, transferActions(r, () => list.reload(), canWrite())) : '' },
       { key: 'bank_account_id', label: 'Счёт', render: (r) => refs.bankName(r.bank_account_id) },
       showRegistry ? { key: 'registry_id', label: 'Источник', render: (r) => sourceCell(r, refs) } : null,
       { key: 'purpose', label: 'Назначение' },
@@ -56,6 +60,7 @@ export function createIncomingList(refs, { fixedQuery = {}, showRegistry = true,
     emptyMessage: 'Платежей не найдено',
     deleteMessage: (r) => `Удалить платёж ${formatMoney(r.amount)}${r.payer_name ? ` от «${r.payer_name}»` : ''}?`,
   });
+  return list;
 }
 
 // Платёж с флагом «обратить внимание» (например, капремонт на обычном счёте): метка под привязкой, причина — в подсказке и комментарии.

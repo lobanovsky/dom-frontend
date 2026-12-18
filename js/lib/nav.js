@@ -30,6 +30,7 @@ export const NAV = [
       { href: '/sber-api', label: 'Банк (Сбер)', icon: '<path d="M3 10l9-6 9 6M5 10v8M19 10v8M9 10v8M15 10v8M3 21h18"/>' },
       { href: '/mail', label: 'Почта', icon: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>' },
       { href: '/counterparties', label: 'Контрагенты', icon: '<circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 20v-1a5 5 0 0 1 5-5h2a5 5 0 0 1 5 5v1M16 14h1a4 4 0 0 1 4 4v1"/>' },
+      { href: '/payment-transfers', adminOnly: true, label: 'Переносы платежей', icon: '<path d="M3 7h18l-5-5M21 17H3l5 5"/>' },
       { href: '/payment-rules', adminOnly: true, label: 'Правила', icon: '<path d="M4 6h16M7 12h10M10 18h4"/>' },
     ],
   },

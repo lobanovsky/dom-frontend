@@ -324,3 +324,8 @@ export const gateServiceAccessApi = {
  rename: (id, name) => client.put(`/api/v1/gate-service-accesses/${id}/name`, { name }),
  revoke: (id, zone) => client.post(`/api/v1/gate-service-accesses/${id}/${zone}/revoke`),
 };
+
+export const transfersApi = {
+  ...resource('payment-transfers'),
+  cancel: (id) => client.post(`/api/v1/payment-transfers/${id}/cancel`, {}),
+};
