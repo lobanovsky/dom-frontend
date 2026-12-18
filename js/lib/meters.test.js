@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { coefficientNote, premisesGroup, serialParts, formatSerial, resourceUnit, tariffColumns, formatReading, formatDelta, consumption, lastReadingText, meterStatus, verificationState, meterTitle, meterNumberText, previousReadingText, selectableCommonMeters, retiredNote, meterGroup } from './meters.js';
+import { skippedBrokenText, coefficientNote, premisesGroup, serialParts, formatSerial, resourceUnit, tariffColumns, formatReading, formatDelta, consumption, lastReadingText, meterStatus, verificationState, meterTitle, meterNumberText, previousReadingText, selectableCommonMeters, retiredNote, meterGroup } from './meters.js';
 
 test('units and tariff columns', () => {
   assert.equal(resourceUnit('electricity'), 'кВт·ч');
@@ -114,4 +114,10 @@ test('meterTitle / meterNumberText показывают коэффициент �
   assert.equal(meterTitle(m), '40 - Паркинг · Электроэнергия (коэф. 40) № 42');
   assert.equal(meterNumberText(m), '40 - Паркинг, коэф. 40, № 42');
   assert.equal(meterTitle({ ...m, premises_id: 5, coefficient: 1 }), '40 - Паркинг · Электроэнергия № 42');
+});
+
+test('пропуски сломанных счётчиков видны только при наличии таких строк', () => {
+  assert.equal(skippedBrokenText({}), '');
+  assert.equal(skippedBrokenText({ skipped_broken: 0 }), '');
+  assert.match(skippedBrokenText({ skipped_broken: 3 }), /сломанных|сломанными счётчиками: 3/);
 });

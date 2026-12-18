@@ -1,3 +1,4 @@
+import { skippedBrokenText } from '../lib/meters.js';
 import { meterReadingsApi } from '../api/resources.js';
 import { buildingLabel } from '../lib/buildings.js';
 import { describeApiError, describeImportRowError } from '../lib/apiErrors.js';
@@ -26,7 +27,7 @@ export async function openMeterImportHistoryDialog(buildings = []) {
         const issues = item.issues || [];
         const group = item.resource === 'water' ? 'Вода · Пульсар' : 'Электроэнергия · УМ-31RTU';
         const heading = `${dateTime(item.created_at)} · ${buildingById.get(item.building_id) || 'Дом'} · ${item.period} · ${group}`;
-        const summary = `Загружено показаний: ${result.readings || 0}; расчётных: ${result.estimated_readings || 0}; замечаний: ${issues.length}`;
+        const summary = `Загружено показаний: ${result.readings || 0}; расчётных: ${result.estimated_readings || 0}; замечаний: ${issues.length}.${skippedBrokenText(result)}`;
         const issueList = issues.length
           ? el('ul', { class: 'import-history-issues' }, issues.map((issue) => el('li', {}, [
             issue.row ? `Строка ${issue.row} · ` : '',

@@ -117,3 +117,7 @@ export const meterGroup = (meter, withBuilding = false) => {
   const building = withBuilding ? (meter.building_name || meter.building_address) : '';
   return building ? `${building} · ${resource}` : resource;
 };
+
+export function skippedBrokenText(result) {
+  return result.skipped_broken ? ` Пропущено строк со сломанными счётчиками: ${result.skipped_broken}.` : '';
+}
