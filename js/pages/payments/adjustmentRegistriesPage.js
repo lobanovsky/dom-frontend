@@ -1,3 +1,4 @@
+import { transferAdjustment } from '../../ui/transferAdjustment.js';
 import { el } from '../../lib/dom.js';
 import { createCrudList } from '../../ui/crudList.js';
 import { openEntityForm } from '../../ui/entityForm.js';
@@ -89,15 +90,16 @@ export async function adjustmentRegistriesPage(container) {
     rowClass: (r) => (r.resolved_at ? 'row-muted' : null),
     columns: [
       { key: 'created_at', label: 'Сформирован', primary: true, render: (r) => formatDate(r.created_at) },
-      { key: 'account', label: 'Лицевой счёт', render: (r) => el('a', { href: `/premises/${r.premises_id}` }, `№ ${r.account_number}`) },
-      { key: 'premises', label: 'Помещение', render: (r) => `${buildingLabelOf(r)}, ${label(premisesKinds, r.premises_kind)} № ${r.premises_number}` },
-      { key: 'amount', label: 'Сумма', render: (r) => el('span', { class: 'nowrap' }, formatMoney(r.amount)) },
+      { key: 'type', label: 'Тип', render: r => r.transfer_id ? 'Перенос между ЛС' : 'Условный платёж' },
+      { key: 'account', label: 'Лицевой счёт', render: (r) => r.transfer_id ? `${r.account_number} → ${r.target_number}` : el('a', { href: `/premises/${r.premises_id}` }, `№ ${r.account_number}`) },
+      { key: 'premises', label: 'Исходное помещение', render: (r) => `${buildingLabelOf(r)}, ${label(premisesKinds, r.premises_kind)} № ${r.premises_number}` },
+      { key: 'amount', label: 'Сумма', render: (r) => r.transfer_id ? `−${formatMoney(r.amount)} / +${formatMoney(r.amount)}` : el('span', { class: 'nowrap' }, formatMoney(r.amount)) },
       { key: 'bank', label: 'Счёт', render: (r) => refs.bankName(r.bank_account_id) },
       { key: 'comment', label: 'Комментарий', render: (r) => r.comment || '' },
-      { key: 'status', label: 'Состояние', render: (r) => el('span', { class: r.resolved_at ? 'badge' : 'badge badge-warning' }, resolvedText(r)) },
+      { key: 'status', label: 'Состояние', render: (r) => r.transfer_id ? transferAdjustment({ ...r, adjustment_id: r.id }, reload) : el('span', { class: r.resolved_at ? 'badge' : 'badge badge-warning' }, resolvedText(r)) },
       {
         key: 'actions', label: 'Действия',
-        render: (r) => el('div', { class: 'row-actions' }, [
+        render: (r) => r.transfer_id ? '' : el('div', { class: 'row-actions' }, [
           el('button', { type: 'button', class: 'btn btn-sm', onclick: () => download(r) }, 'Скачать'),
           canWrite() ? el('button', {
             type: 'button', class: 'btn btn-ghost btn-sm',
@@ -113,9 +115,9 @@ export async function adjustmentRegistriesPage(container) {
   container.replaceChildren(el('div', { class: 'page' }, [
     el('div', { class: 'section-header' }, [
       el('h1', {}, 'Корректировочные реестры'),
-      canWrite() ? el('div', { class: 'header-actions' }, [el('button', { type: 'button', class: 'btn btn-primary', onclick: openForm }, 'Сформировать реестр')]) : null,
+      canWrite() ? el('div', { class: 'header-actions' }, [el('button', { type: 'button', class: 'btn btn-primary', onclick: openForm }, 'Условный платёж'), el('a', { class: 'btn', href: '/payment-transfers' }, 'Перенос между ЛС')]) : null,
     ]),
-    el('p', { class: 'field-help' }, 'Для смены собственника: файл реестра с условным платежом на лицевой счёт закрывает долг прежнего собственника, и новый получает квитанцию без долга. Файл загружается во внешнюю систему. Когда прежний собственник заплатит по-настоящему, условный платёж там удаляют, а здесь отмечают «Снято». Платежи в этой системе не создаются.'),
+    el('p', { class: 'field-help' }, 'Для переноса выберите запись в журнале «Переносы платежей». Фильтры «Висят» и «Сняты» относятся только к условным платежам. Для смены собственника: файл реестра с условным платежом на лицевой счёт закрывает долг прежнего собственника, и новый получает квитанцию без долга. Файл загружается во внешнюю систему. Когда прежний собственник заплатит по-настоящему, условный платёж там удаляют, а здесь отмечают «Снято». Платежи в этой системе не создаются.'),
     banner,
     list.element,
   ]));

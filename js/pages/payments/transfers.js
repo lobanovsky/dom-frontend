@@ -1,3 +1,4 @@
+import { transferAdjustment } from '../../ui/transferAdjustment.js';
 import { transfersApi } from '../../api/resources.js';
 import { el } from '../../lib/dom.js';
 import { formatMoney, formatDate, formatDateTime } from '../../lib/format.js';
@@ -48,7 +49,7 @@ export function transferActions(row, reload, admin) {
 export function transfersPage(container, params, query = {}) {
   const payment = query.payment_id;
   async function cancel(row) {
-    if (!await confirmDialog({ title: 'Отменить перенос?', message: `Вернуть ${formatMoney(row.amount)} с ЛС ${row.target_number} на ЛС ${row.source_number}? ${exportWarning(row)}`, confirmLabel: 'Вернуть сумму' })) return;
+    if (!await confirmDialog({ title: 'Отменить перенос?', message: `Вернуть ${formatMoney(row.amount)} с ЛС ${row.target_number} на ЛС ${row.source_number}? ${exportWarning(row)} ${row.adjustment_id ? "Корректировочный реестр останется в журнале. Если он загружен, отмените корректировку в Домовладельце вручную." : ""}`, confirmLabel: 'Вернуть сумму' })) return;
     try {
       await transfersApi.cancel(row.id);
       toast.success('Перенос отменён');
@@ -66,6 +67,7 @@ export function transfersPage(container, params, query = {}) {
       { key: 'target_number', label: 'На ЛС' },
       { key: 'amount', label: 'Перенесено', render: r => formatMoney(r.amount) },
       { key: 'reason', label: 'Основание', render: r => [r.reason, r.comment].filter(Boolean).join(' · ') },
+      { key: 'adjustment_id', label: 'Домовладелец', render: r => transferAdjustment(r, () => list.reload()) },
       { key: 'cancelled_at', label: 'Статус', render: r => r.cancelled_at
         ? `Отменён · ${formatDateTime(r.cancelled_at)} · ${r.cancelled_user}`
         : el('button', { type: 'button', class: 'btn btn-sm', onclick: () => cancel(r) }, 'Отменить перенос') },
