@@ -24,7 +24,7 @@ export async function paymentExportsPage(container) {
   async function revoke(exp) {
     const ok = await confirmDialog({
       title: 'Отзыв выгрузки',
-      message: `Отозвать реестр ${exp.file_name}? Его ${exp.payments_count} платежей снова станут «не выгруженными» и попадут в следующий реестр. Если файл уже загружен во внешнюю систему, удалите его оттуда, иначе платежи задвоятся.`,
+      message: `Отозвать реестр ${exp.file_name}? Его платежи снова станут «не выгруженными» и попадут в следующий реестр. Если файл уже загружен во внешнюю систему, удалите его оттуда, иначе платежи задвоятся.`,
       confirmLabel: 'Отозвать',
       danger: true,
     });
@@ -47,7 +47,7 @@ export async function paymentExportsPage(container) {
       { key: 'file_name', label: 'Файл' },
       { key: 'number', label: 'Номер' },
       { key: 'bank_account_id', label: 'Счёт', render: (r) => refs.bankName(r.bank_account_id) },
-      { key: 'payments_count', label: 'Платежей' },
+      { key: 'payments_count', label: 'Строк' },
       { key: 'total_amount', label: 'Сумма', render: (r) => el('span', { class: 'nowrap' }, formatMoney(r.total_amount)) },
       {
         key: 'actions', label: 'Действия',

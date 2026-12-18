@@ -35,5 +35,6 @@ export function selectionText(sel, preview, plural) {
   if (!sel.all) return `Отмечено платежей: ${sel.ids.size}.`;
   if (!preview) return 'Выбраны все невыгруженные платежи по фильтру…';
   const excluded = sel.ids.size ? `, снято с выбора: ${sel.ids.size}` : '';
-  return `Выбраны все невыгруженные по фильтру: ${preview.count} ${plural(preview.count, 'платёж', 'платежа', 'платежей')}${excluded}.`;
+  const count = preview.payment_count ?? preview.count;
+  return `Выбраны все невыгруженные по фильтру: ${count} ${plural(count, 'платёж', 'платежа', 'платежей')}${excluded}.`;
 }

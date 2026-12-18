@@ -9,6 +9,12 @@ import { createCrudList } from '../../ui/crudList.js';
 import { confirmDialog } from '../../ui/confirmDialog.js';
 import { toast } from '../../ui/toast.js';
 
+export function exportWarning(row) {
+  if (!row.export_id && !row.export_file_name) return '';
+  const file = row.export_file_name ? ' «' + row.export_file_name + '»' : '';
+  return `Готовый реестр${file} останется без изменений. Если он уже загружен во внешнюю систему, скорректируйте зачисление вручную.`;
+}
+
 export function transferActions(row, reload, admin) {
   const history = el('a', { href: `/payment-transfers?payment_id=${row.id}` }, 'История переносов');
   if (row.transfer_id) {
@@ -20,11 +26,12 @@ export function transferActions(row, reload, admin) {
       admin ? history : null,
     ])];
   }
-  if (!admin || !row.personal_account_id || row.assigned_by === 'rule') return [];
+  if (!admin || !row.personal_account_id) return [];
   function open() {
     openEntityForm({
       title: `Перенос с ЛС ${row.personal_account_number} · ${formatDate(row.payment_date)} · ${formatMoney(row.amount)}`,
       fields: [
+        ...(row.export_id ? [{ type: 'section', virtual: true, label: 'Платёж уже выгружен', help: exportWarning(row) }] : []),
         { type: 'picker', name: 'target_id', label: 'На лицевой счёт', required: true, full: true, component: entityPicker('personal_account'), help: 'Проверьте номер и назначение счёта. Выберите действующий счёт той же организации.' },
         numberField('amount', 'Сумма переноса, ₽', { required: true, min: 0.01, max: row.amount, step: 0.01, help: 'Для частичного переноса уменьшите сумму.' }),
         textField('reason', 'Основание', { required: true }),
@@ -41,7 +48,7 @@ export function transferActions(row, reload, admin) {
 export function transfersPage(container, params, query = {}) {
   const payment = query.payment_id;
   async function cancel(row) {
-    if (!await confirmDialog({ title: 'Отменить перенос?', message: `Вернуть ${formatMoney(row.amount)} с ЛС ${row.target_number} на ЛС ${row.source_number}?`, confirmLabel: 'Вернуть сумму' })) return;
+    if (!await confirmDialog({ title: 'Отменить перенос?', message: `Вернуть ${formatMoney(row.amount)} с ЛС ${row.target_number} на ЛС ${row.source_number}? ${exportWarning(row)}`, confirmLabel: 'Вернуть сумму' })) return;
     try {
       await transfersApi.cancel(row.id);
       toast.success('Перенос отменён');

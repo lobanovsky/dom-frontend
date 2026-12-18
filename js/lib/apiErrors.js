@@ -226,6 +226,7 @@ export function describeApiError(err, { action = 'save' } = {}) {
   const raw = (err instanceof ApiError || err instanceof Error) ? err.message : String(err ?? '');
 
   if (raw === 'invalid transfer') return { field: null, message: 'Выберите другой лицевой счёт, укажите сумму с точностью до копеек и основание.' };
+  if (raw === 'payment changed during assignment' || raw === 'selection changed: payment transfer') return { field: null, message: 'Платёж изменился. Обновите список и повторите операцию.' };
   if (raw === 'transfer unavailable') return { field: null, message: 'Проверьте сумму и действующий счёт получателя в той же организации. Капремонт переносится только на капремонт. Если платёж изменился, обновите список.' };
   if (raw.startsWith('not a valid xls file')) return { field: null, message: 'Не удалось прочитать файл УМ-31RTU: нужен файл Excel .xls' };
   if (raw.startsWith('В заголовке отчёта не найдена дата')) return { field: null, message: raw };

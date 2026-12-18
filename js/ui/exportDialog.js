@@ -24,7 +24,7 @@ export function openExportDialog({ query, selection, bankName, onDone }) {
       const exp = await paymentExportsApi.create(query, exportBody(selection, count));
       onDone?.();
       body.replaceChildren(
-        el('div', { class: 'form-success', role: 'status' }, `Реестр № ${exp.number} сформирован: ${exp.payments_count} ${plural(exp.payments_count, 'платёж', 'платежа', 'платежей')} на сумму ${formatMoney(exp.total_amount)}. Платежи помечены как выгруженные.`),
+        el('div', { class: 'form-success', role: 'status' }, `Реестр № ${exp.number} сформирован: ${exp.payments_count} ${plural(exp.payments_count, 'строка', 'строки', 'строк')} на сумму ${formatMoney(exp.total_amount)}. Платежи помечены как выгруженные.`),
         el('p', { class: 'field-help' }, 'Загрузите этот файл во внешнюю систему. Позже его можно скачать на странице «Выгруженные реестры», там же выгрузку можно отозвать.'),
         el('div', { class: 'form-actions' }, [
           el('a', { class: 'btn btn-primary', href: paymentExportsApi.fileUrl(exp.id), download: exp.file_name }, `Скачать ${exp.file_name}`),
@@ -47,7 +47,7 @@ export function openExportDialog({ query, selection, bankName, onDone }) {
     body.replaceChildren(
       el('p', {}, [
         'Счёт: ', el('b', {}, bankName(query.bank_account_id ? Number(query.bank_account_id) : p.bank_account_ids[0])), '. ',
-        `Платежей в реестре: ${p.count}, на сумму ${formatMoney(p.total)}.`,
+        `Платежей: ${p.payment_count ?? p.count}. Строк в реестре: ${p.count}, на сумму ${formatMoney(p.total)}.`,
       ]),
       el('p', { class: 'field-help' }, 'В реестр попадают только платежи из выписок с распознанным лицевым счётом, которые ещё не выгружены. После формирования они получат отметку «выгружен».'),
       el('div', { class: 'form-actions' }, [

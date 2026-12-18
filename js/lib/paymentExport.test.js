@@ -49,3 +49,7 @@ test('тексты выбора', () => {
   assert.match(selectionText(selectAllMatching(), null, plural), /…$/);
   assert.equal(selectionText(setSelected(selectAllMatching(), [1], false), { count: 21 }, plural), 'Выбраны все невыгруженные по фильтру: 21 платёж, снято с выбора: 1.');
 });
+
+test('частичный перенос даёт две строки при одном выбранном платеже', () => {
+  assert.match(selectionText(selectAllMatching(), { count: 2, payment_count: 1 }, plural), /1 платёж/);
+});

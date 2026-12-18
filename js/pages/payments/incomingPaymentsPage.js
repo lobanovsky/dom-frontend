@@ -50,7 +50,7 @@ export function createIncomingList(refs, { fixedQuery = {}, showRegistry = true,
       { key: 'payer_name', label: 'От кого' },
       { key: 'amount', label: 'Сумма', render: (r) => el('span', { class: 'nowrap' }, formatMoney(r.amount)) },
       { key: 'link', label: 'Лицевой счёт / категория', render: (r) => withExported(withAttention(linkCell(r, refs), r), r) },
-      { key: 'transfer', label: 'Перенос', render: r => r.registry_id && !r.deleted_at
+      { key: 'transfer', label: 'Перенос', render: r => !r.deleted_at
         ? el('div', { class: 'contact-list' }, transferActions(r, () => list.reload(), canWrite())) : '' },
       { key: 'bank_account_id', label: 'Счёт', render: (r) => refs.bankName(r.bank_account_id) },
       showRegistry ? { key: 'registry_id', label: 'Источник', render: (r) => sourceCell(r, refs) } : null,
