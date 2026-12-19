@@ -85,7 +85,7 @@ export function openCalculationDialog({ account, month: initialMonth = billingMo
           if (!index && !v.closed && canWrite()) controls.append(el('button', { type: 'button', class: 'btn', onclick: recalculate }, 'Пересчитать'));
         }
         result.replaceChildren(controls, el('p', {}, v.version
-          ? [v.current ? (v.closed ? 'Месяц закрыт' : 'Сохранённый черновик') : 'Архив', `Версия ${v.version}`, billingActions[v.action], formatDateTime(v.created_at), v.author, v.reason].filter(Boolean).join(' · ')
+          ? [v.current ? (v.closed ? 'Месяц закрыт' : 'Месяц открыт') : 'Архив', `Версия ${v.version}`, billingActions[v.action], formatDateTime(v.created_at), v.author, v.reason].filter(Boolean).join(' · ')
           : 'Предварительный расчёт. Результат не сохранён.'),
           ...(v.current && !v.closed && month === initialMonth && staleVersion === v.version
             ? [el('p', { class: 'text-warning' }, 'Исходные данные изменились. Расчёт устарел.')] : []),

@@ -30,3 +30,9 @@ export function filterBilling(rows, text, kind, status) {
     && (!status || (status === 'issues' ? r.status !== 'ready' : r.status === status))
     && [r.info.number, r.info.premises, r.info.owners, r.info.holders].join(' ').toLowerCase().includes(q));
 }
+
+export function billingActionDisabled(action, totals) {
+  if (action === 'errors') return totals.errors === 0;
+  if (action === 'close') return totals.errors > 0 || totals.ready === 0;
+  return false;
+}

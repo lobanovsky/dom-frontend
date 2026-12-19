@@ -3,7 +3,7 @@ import { el } from '../../lib/dom.js';
 import { formatMoney, formatDateTime, monthLabel } from '../../lib/format.js';
 import { accountPurposes, premisesKinds } from '../../lib/labels.js';
 import { canWrite } from '../../lib/permissions.js';
-import { billingActions, billingStatuses, billingMonth, billingTotals, filterBilling } from '../../lib/billing.js';
+import { billingActionDisabled, billingActions, billingStatuses, billingMonth, billingTotals, filterBilling } from '../../lib/billing.js';
 import { describeApiError } from '../../lib/apiErrors.js';
 import { statusText } from '../../lib/calculation.js';
 import { renderTable } from '../../ui/table.js';
@@ -72,7 +72,7 @@ function journal(periods) {
     { key: 'accounts', label: 'ЛС' }, { key: 'ready', label: 'Рассчитано' },
     { label: 'Ошибок', render: p => p.accounts - p.ready },
     { label: 'Начислено', render: p => money(p.cents) },
-    { label: 'Состояние', render: p => badge(p.closed_at ? 'Закрыт' : 'Черновик', p.closed_at) },
+    { label: 'Состояние', render: p => badge(p.closed_at ? 'Закрыт' : 'Открыт', p.closed_at) },
     { label: 'Последняя операция', render: p => runText(p.run) },
   ] });
 }
@@ -114,20 +114,20 @@ function periodView(p, d, refresh) {
   })];
   if (canWrite()) {
     for (const [action, label] of d.closed ? [['reopen', 'Открыть месяц повторно']] :
-      [['all', 'Пересчитать всё'], ['errors', 'Пересчитать с ошибками'], ['close', 'Закрыть месяц']]) {
+      [['all', 'Пересчитать всё'], ['errors', 'Пересчитать проблемные'], ['close', 'Закрыть месяц']]) {
       const b = button(label, () => runDialog(p, action, refresh), action === 'close');
-      b.disabled = action === 'close' && (sum.errors > 0 || !d.rows.length);
+      b.disabled = billingActionDisabled(action, sum);
       actions.push(b);
     }
   }
   return [
-    el('div', { class: 'header-actions' }, actions),
+    el('div', { class: 'header-actions billing-actions' }, actions),
     el('div', { class: 'card' }, [
-      badge(d.closed ? 'Закрыт' : 'Черновик', d.closed),
+      badge(d.closed ? 'Закрыт' : 'Открыт', d.closed),
       el('strong', {}, `  Начислено ${money(sum.cents)} · Рассчитано ${sum.ready} из ${d.rows.length}`),
       sum.errors ? el('p', { class: 'text-warning' }, `Требуют проверки: ${sum.errors}. Частичные начисления ${money(sum.partial)} в итог не включены.`) : null,
     ]),
-    d.events[0]?.failure ? el('p', { class: 'form-error' }, d.events[0].failure) : null,
+    ...(d.events[0]?.failure ? [el('p', { class: 'form-error' }, d.events[0].failure)] : []),
     el('details', {}, [el('summary', {}, 'История операций'), ...d.events.map(e => el('p', {}, [
       `${formatDateTime(e.created_at)} · ${e.author} · `, runText(e), e.account_id ? ` · ID ЛС ${e.account_id}` : '', e.reason ? ` · ${e.reason}` : '',
     ]))]),
@@ -149,7 +149,7 @@ export function billingPage(container, { id } = {}) {
       if (!id) {
         page.replaceChildren(el('div', { class: 'section-header' }, [el('h1', {}, 'Начисления'),
           canWrite() ? button('Рассчитать начисления', () => runDialog(null, 'all', refresh), true) : null]),
-        el('small', {}, 'Итоги последнего расчёта. Актуальность черновика проверяется при открытии периода.'), journal(periods));
+        el('small', {}, 'Итоги последнего расчёта. При просмотре открытого периода проверяется актуальность начислений.'), journal(periods));
         if (periods.some(p => p.run && !p.run.finished_at)) timer = setTimeout(refresh, 2000);
         return;
       }

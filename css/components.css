@@ -2048,3 +2048,6 @@ a.account-link:hover { text-decoration: underline; }
   .payment-trigger:not(.payment-utilities, .payment-capital) { min-width: 40px; min-height: 40px; }
   .data-table .col-actions:has(.payment-control) .row-actions { width: 100%; justify-content: flex-end; }
 }
+
+.billing-actions { flex-wrap: wrap; }
+.billing-actions > .btn { flex: none; width: auto; max-width: 100%; }
