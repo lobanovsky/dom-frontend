@@ -14,6 +14,7 @@ export const NAV = [
     { href: '/gate-access/passage-log', adminOnly: true, label: 'Журнал въездов и выездов', icon: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>' },
   ] },
   { href: '/meters', label: 'Счётчики', icon: '<circle cx="12" cy="12" r="9"/><path d="M12 12l4-4M7 12h1M12 7v1M17 12h-1"/>' },
+  { href: '/resident-announcements', adminOnly: true, label: 'Объявления жителей', icon: '<path d="M3 4h18v16H3zM7 9h10M7 14h6"/>' },
   { href: '/resident-requests', adminOnly: true, label: 'Заявки от жителей', icon: '<path d="M4 4h16v13H9l-5 4zM8 8h8M8 12h8"/>' },
   {
     group: 'Финансы',

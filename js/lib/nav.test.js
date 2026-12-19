@@ -56,7 +56,7 @@ test('viewer menu hides admin-only pages, admin sees all', () => {
   for (const label of ['Должники', 'Вода и водоотведение', 'Электроэнергия']) {
     assert.ok(labels('viewer').includes(label), label);
   }
-  assert.deepEqual(ADMIN_ONLY_PATHS.sort(), ['/gate-access/passage-log', '/gate-access/service', '/gate-access/vehicles', '/gate-access/view', '/payment-rules', '/payment-transfers', '/resident-requests', '/users']);
+  assert.deepEqual(ADMIN_ONLY_PATHS.sort(), ['/gate-access/passage-log', '/gate-access/service', '/gate-access/vehicles', '/gate-access/view', '/payment-rules', '/payment-transfers', '/resident-announcements', '/resident-requests', '/users']);
 });
 
 
@@ -80,4 +80,8 @@ test('журнал переносов доступен только админи
     const links = navFor(role).flatMap(item => item.items || [item]);
     assert.equal(links.some(link => link.href === '/payment-transfers'), role === 'admin');
   }
+});
+
+test('Модерация объявлений доступна только администратору', () => {
+  assert.ok(ADMIN_ONLY_PATHS.includes('/resident-announcements'));
 });
