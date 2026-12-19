@@ -56,9 +56,14 @@ export function isActiveOn(from, to, day) {
 }
 
 // 8575.3 -> «8 575,30 ₽»; пустое значение -> ''.
-export function formatMoney(value) {
+export function formatAmount(value) {
   if (value === null || value === undefined || value === '') return '';
-  return `${Number(value).toLocaleString('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ₽`;
+  return Number(value).toLocaleString('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+export function formatMoney(value) {
+  const amount = formatAmount(value);
+  return amount ? `${amount} ₽` : '';
 }
 
 // "09:32:33" -> "09:32"; пустое значение -> ''.

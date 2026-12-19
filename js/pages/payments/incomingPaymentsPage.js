@@ -7,7 +7,7 @@ import { incomingPaymentsApi, outgoingPaymentsApi, paymentRegistriesApi } from '
 import { saveFile } from '../../ui/saveFile.js';
 import { toast } from '../../ui/toast.js';
 import { incomingPaymentFields } from '../fields.js';
-import { formatMoney, formatTime, monthLabel, registryLabel } from '../../lib/format.js';
+import { formatAmount, formatMoney, formatTime, monthLabel, registryLabel } from '../../lib/format.js';
 import { describeApiError } from '../../lib/apiErrors.js';
 import { loadPaymentRefs, bankFilterOptions, categoryFilterOptions, dateFilters, seasonRowClass, dateWithSeason } from './common.js';
 import { openAssignDialog, openAssignHistory } from '../../ui/assignDialog.js';
@@ -52,7 +52,7 @@ export function createIncomingList(refs, { fixedQuery = {}, showRegistry = true,
     columns: [
       { key: 'payment_date', label: 'Дата', primary: true, render: (r) => dateWithSeason(r, r.payment_time ? ` ${formatTime(r.payment_time)}` : '') },
       { key: 'payer_name', label: 'От кого' },
-      { key: 'amount', label: 'Сумма', render: (r) => el('span', { class: 'nowrap' }, formatMoney(r.amount)) },
+      { key: 'amount', label: 'Сумма', render: (r) => el('span', { class: 'nowrap' }, formatAmount(r.amount)) },
       { key: 'link', label: 'Лицевой счёт / категория', render: (r) => withExported(withAttention(linkCell(r, refs), r), r) },
       { key: 'bank_account_id', label: 'Счёт', render: (r) => bankCell(refs.banks.find(b => b.id === r.bank_account_id)) },
       showRegistry ? { key: 'registry_id', label: 'Источник', render: (r) => sourceCell(r, refs) } : null,

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { formatPhone, formatDateTime, formatDate, formatPeriod, formatShare, formatArea, personName, isActiveOn, todayIso, registryLabel } from './format.js';
+import { formatAmount, formatPhone, formatDateTime, formatDate, formatPeriod, formatShare, formatArea, personName, isActiveOn, todayIso, registryLabel } from './format.js';
 
 test('formatDate', () => {
   assert.equal(formatDate('2020-03-05'), '05.03.2020');
@@ -92,4 +92,10 @@ test('formatPhone: российские номера в одном виде, о�
   assert.equal(formatPhone('12345'), '12345');
   assert.equal(formatPhone(''), '');
   assert.equal(formatPhone(null), '');
+});
+
+test('сумма платежа без знака рубля', () => {
+  assert.equal(formatAmount(23630.14).replace(/\s/g, ' '), '23 630,14');
+  assert.equal(formatAmount(0), '0,00');
+  assert.equal(formatAmount(null), '');
 });

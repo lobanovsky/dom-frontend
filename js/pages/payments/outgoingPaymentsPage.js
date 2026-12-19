@@ -2,7 +2,7 @@ import { el } from '../../lib/dom.js';
 import { createCrudList } from '../../ui/crudList.js';
 import { outgoingPaymentsApi } from '../../api/resources.js';
 import { outgoingPaymentFields } from '../fields.js';
-import { formatMoney, monthLabel } from '../../lib/format.js';
+import { formatAmount, formatMoney, monthLabel } from '../../lib/format.js';
 import { describeApiError } from '../../lib/apiErrors.js';
 import { sourceCell, assignActions } from './incomingPaymentsPage.js';
 import { originLabel } from '../../lib/rules.js';
@@ -38,7 +38,7 @@ export function createOutgoingList(refs, { fixedQuery = {}, showSource = true, c
     columns: [
       { key: 'payment_date', label: 'Дата', primary: true, render: (r) => dateWithSeason(r) },
       { key: 'recipient_name', label: 'Кому' },
-      { key: 'amount', label: 'Сумма', render: (r) => el('span', { class: 'nowrap' }, formatMoney(r.amount)) },
+      { key: 'amount', label: 'Сумма', render: (r) => el('span', { class: 'nowrap' }, formatAmount(r.amount)) },
       { key: 'category_id', label: 'Категория', render: (r) => categoryCell(r, refs) },
       { key: 'bank_account_id', label: 'Со счёта', render: (r) => refs.bankName(r.bank_account_id) },
       showSource ? { key: 'statement_id', label: 'Источник', render: (r) => sourceCell(r) } : null,
@@ -51,8 +51,7 @@ export function createOutgoingList(refs, { fixedQuery = {}, showSource = true, c
 
 function categoryCell(r, refs) {
   if (!r.category_id) return el('span', { class: 'badge badge-neutral' }, 'Без категории');
-  const origin = originLabel(r);
-  return el('div', {}, [refs.categoryBadge(r.category_id), origin ? el('div', { class: 'assigned-by' }, origin) : null]);
+  return el('span', { title: originLabel(r) || null }, refs.categoryBadge(r.category_id));
 }
 
 export async function outgoingPaymentsPage(container) {
