@@ -1,4 +1,5 @@
 import { outgoingPaymentReportPage } from './pages/payments/outgoingPaymentReportPage.js';
+import { billingPage } from './pages/payments/billingPage.js';
 import { accrualReportPage } from './pages/payments/accrualReportPage.js';
 import { gatePassageLogPage } from './pages/gate/gatePassageLogPage.js';
 import { GUARD_PATHS } from './lib/nav.js';
@@ -83,6 +84,8 @@ const routes = [
   { pattern: '/water', mount: waterPage },
   { pattern: '/debtors', mount: debtorsPage },
   { pattern: '/electricity', mount: electricityPage },
+  { pattern: '/billing', mount: billingPage },
+  { pattern: '/billing/:id', mount: billingPage },
   { pattern: '/accrual-report', mount: accrualReportPage },
   { pattern: '/services', mount: servicesPage },
   { pattern: '/services/:id', mount: servicePage },

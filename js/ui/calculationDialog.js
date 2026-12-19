@@ -1,32 +1,98 @@
 import { el } from '../lib/dom.js';
 import { openModal } from './modal.js';
 import { renderTable } from './table.js';
-import { accountsApi } from '../api/resources.js';
+import { billingMonth, billingActions } from '../lib/billing.js';
+import { canWrite } from '../lib/permissions.js';
+import { billingApi, accountsApi } from '../api/resources.js';
 import { describeApiError } from '../lib/apiErrors.js';
 import { createMonthPicker } from './monthPicker.js';
-import { currentMonth, formatQuantity, sortLinesByKind, meterUseText, statusText, warningText } from '../lib/calculation.js';
+import { formatQuantity, sortLinesByKind, meterUseText, statusText, warningText } from '../lib/calculation.js';
 import { formatMoney, unitShort } from '../lib/services.js';
 import { formatReading } from '../lib/meters.js';
-import { monthLabel } from '../lib/format.js';
+import { formatDateTime, monthLabel } from '../lib/format.js';
 import { serviceKindGroup } from '../lib/labels.js';
 
-// Окно «Расчёт за месяц» лицевого счёта: услуги, назначенные на месяц, их количество, цена и сумма. Ничего не сохраняет.
-// Что не удалось посчитать (нет показаний, цены…), показывается строкой с причиной и в итог не входит.
-export function openCalculationDialog({ account }) {
+function comparison(data, previous) {
+  const before = new Map(previous.lines.map(l => [l.service_id, l]));
+  const after = new Map(data.lines.map(l => [l.service_id, l]));
+  const amount = line => line ? formatMoney(line.amount) || 'Ошибка' : 'Нет услуги';
+  const changes = [];
+  for (const id of new Set([...before.keys(), ...after.keys()])) {
+    const a = before.get(id), b = after.get(id);
+    if (a?.amount !== b?.amount || a?.status !== b?.status) {
+      changes.push(el('div', {}, `${(b || a).name} · ${amount(a)} → ${amount(b)}`));
+    }
+  }
+  return el('details', { class: 'no-print' }, [
+    el('summary', {}, `Сравнить с предыдущей версией · ${formatMoney(previous.total)} → ${formatMoney(data.total)}`),
+    ...(changes.length ? changes : ['Суммы и статусы услуг не изменились']),
+  ]);
+}
+
+export function openCalculationDialog({ account, month: initialMonth = billingMonth(), periodId, staleVersion, refresh }) {
   const result = el('div', { class: 'calculation-result' });
   let requestId = 0;
-  const picker = createMonthPicker({ value: currentMonth(), onChange: () => load() });
+  const picker = createMonthPicker({ value: initialMonth, onChange: () => load() });
 
   async function load() {
     const month = picker.value;
     const mine = ++requestId;
-    result.replaceChildren(el('div', { class: 'table-status' }, 'Расчёт…'));
+    result.replaceChildren(el('div', { class: 'table-status' }, 'Загрузка расчёта…'));
     try {
-      const data = await accountsApi.calculation(account.id, month);
-      if (mine === requestId) {
-        printPeriod.textContent = `Расчёт за ${monthLabel(data.period).toLowerCase()}`;
-        result.replaceChildren(...renderResult(data));
+      const versions = await billingApi.history(account.id, month);
+      if (mine !== requestId) return;
+      if (!versions[0]?.current) {
+        versions.unshift({ result: await accountsApi.calculation(account.id, month) });
       }
+      if (mine !== requestId) return;
+      const history = el('select', { class: 'no-print', 'aria-label': 'История расчётов', onchange: show },
+        versions.map(v => el('option', {}, v.version ? `Версия ${v.version} · ${formatDateTime(v.created_at)} · ${formatMoney(v.result.total)}` : 'Предварительный расчёт')));
+      const target = versions[0].period_id || (month === initialMonth && periodId);
+
+      async function recalculate() {
+        if (!window.confirm('Сохранить новую версию для этого ЛС? При изменении общедомового расхода или долей потребуется пересчитать весь период.')) return;
+        result.replaceChildren('Пересчёт…');
+        try {
+          const [job] = await billingApi.run({ period_id: target, action: 'single', account_id: account.id });
+          refresh?.();
+          while (mine === requestId) {
+            await new Promise(resolve => setTimeout(resolve, 1000));
+            const run = (await billingApi.periods()).find(p => p.id === target)?.run;
+            if (!run || run.id !== job || run.finished_at) {
+              refresh?.();
+              if (mine !== requestId) return;
+              await load();
+              if (run?.id === job && run.failure) result.prepend(el('p', { class: 'form-error' }, run.failure));
+              return;
+            }
+          }
+        } catch (err) {
+          if (mine === requestId) {
+            show();
+            result.prepend(el('p', { class: 'form-error' }, describeApiError(err).message));
+          }
+        }
+      }
+
+      function show() {
+        const index = Math.max(0, history.selectedIndex);
+        const v = versions[index], previous = versions[index + 1];
+        printPeriod.textContent = `Расчёт за ${monthLabel(month).toLowerCase()}`;
+        const controls = el('div', { class: 'form-actions no-print' });
+        if (versions.length > 1) controls.append(history);
+        if (target) {
+          controls.append(el('a', { href: `/billing/${target}`, onclick: () => modal.close() }, 'Открыть период'));
+          if (!index && !v.closed && canWrite()) controls.append(el('button', { type: 'button', class: 'btn', onclick: recalculate }, 'Пересчитать'));
+        }
+        result.replaceChildren(controls, el('p', {}, v.version
+          ? [v.current ? (v.closed ? 'Месяц закрыт' : 'Сохранённый черновик') : 'Архив', `Версия ${v.version}`, billingActions[v.action], formatDateTime(v.created_at), v.author, v.reason].filter(Boolean).join(' · ')
+          : 'Предварительный расчёт. Результат не сохранён.'),
+          ...(v.current && !v.closed && month === initialMonth && staleVersion === v.version
+            ? [el('p', { class: 'text-warning' }, 'Исходные данные изменились. Расчёт устарел.')] : []),
+          ...(previous && v.version ? [comparison(v.result, previous.result)] : []), ...renderResult(v.result));
+        history.selectedIndex = index;
+      }
+      show();
     } catch (err) {
       if (mine === requestId) result.replaceChildren(el('div', { class: 'table-status table-status-error' }, describeApiError(err).message));
     }
@@ -35,7 +101,7 @@ export function openCalculationDialog({ account }) {
   // Для печати: месяц расчёта текстом (кнопки выбора месяца на бумагу не попадают).
   const printPeriod = el('p', { class: 'print-only' });
   const content = el('div', { class: 'calculation' }, [
-    el('p', { class: 'field-help no-print' }, 'Услуги, назначенные счёту хотя бы на один день месяца, считаются за весь месяц. Расход по счётчикам — показание этого месяца минус показание предыдущего месяца, у которого есть показания. Ничего не сохраняется.'),
+    el('p', { class: 'field-help no-print' }, 'Услуги, назначенные счёту хотя бы на один день месяца, считаются за весь месяц. Расход по счётчикам — показание этого месяца минус показание предыдущего месяца, у которого есть показания.'),
     el('div', { class: 'field no-print' }, [el('label', {}, 'За какой месяц'), picker.element]),
     printPeriod,
     result,
@@ -43,7 +109,7 @@ export function openCalculationDialog({ account }) {
       el('button', { type: 'button', class: 'btn', onclick: printDialog }, 'Печать / PDF'),
     ]),
   ]);
-  const modal = openModal({ title: `Расчёт по счёту № ${account.number}`, content, wide: true });
+  const modal = openModal({ title: `Расчёт по счёту № ${account.number}`, content, wide: true, onClose: () => { requestId++; } });
   modal.dialog.classList.add('modal-dialog--xl'); // таблица расчёта шире обычного окна
   load();
   return modal;
@@ -81,7 +147,7 @@ function problem(line) {
 }
 
 function renderResult(data) {
-  if (!data.lines.length) {
+  if (!data.lines?.length) {
     return [el('div', { class: 'table-status' }, `На ${monthLabel(data.period)} счёту не назначено ни одной услуги`)];
   }
   const table = renderTable({
@@ -89,7 +155,7 @@ function renderResult(data) {
       { key: 'name', label: 'Услуга', primary: true, render: (l) => el('div', {}, [
         el('div', {}, l.name),
         ...details(l).map((d) => el('div', { class: 'text-muted' }, d)),
-        ...(l.status === 'ok' ? l.warnings.map((w) => el('div', { class: 'text-warning' }, warningText(w))) : [problem(l)]),
+        ...(l.status === 'ok' ? (l.warnings || []).map((w) => el('div', { class: 'text-warning' }, warningText(w))) : [problem(l)]),
       ]) },
       { key: 'quantity', label: 'Количество', render: (l) => (l.quantity === null ? '' : el('span', { class: 'nowrap' }, `${formatQuantity(l.quantity)} ${unitShort(l.unit)}`.trim())) },
       { key: 'price', label: 'Цена', render: (l) => (l.price === null ? '' : el('span', { class: 'nowrap' }, formatMoney(l.price))) },

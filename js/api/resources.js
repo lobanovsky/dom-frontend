@@ -331,3 +331,11 @@ export const transfersApi = {
   ...resource('payment-transfers'),
   cancel: (id) => client.post(`/api/v1/payment-transfers/${id}/cancel`, {}),
 };
+
+export const billingApi = {
+  periods: () => client.get('/api/v1/billing'),
+  detail: id => client.get(`/api/v1/billing/${id}`),
+  run: body => client.post('/api/v1/billing/runs', body),
+  history: (id, month) => client.get(`/api/v1/accounts/${id}/billing`, { query: { month } }),
+  export: id => client.download(`/api/v1/billing/${id}/export`),
+};

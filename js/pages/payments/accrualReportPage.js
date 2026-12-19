@@ -50,6 +50,7 @@ export async function accrualReportPage(container) {
         });
         if (sequence !== current) return;
         output.replaceChildren(el('div', {}, [
+          report.preliminary ? el('p', { class: 'text-warning' }, 'Предварительный итог. В отчёт вошли черновики или расчёты по текущим данным.') : null,
           renderTable({ rows: report.lines, columns: [
             { key: 'name', label: 'Услуга', primary: true },
             { key: 'cents', label: 'Сумма', render: (row) => row.incomplete ? `${formatMoney(row.cents / 100)} · неполный расчёт` : formatMoney(row.cents / 100) },
