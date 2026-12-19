@@ -31,8 +31,7 @@ export function createIncomingList(refs, { fixedQuery = {}, showRegistry = true,
     fixedQuery,
     groupBy: (r) => monthLabel(r.payment_date),
     rowClass: (r) => [seasonRowClass(r), r.attention ? 'row-attention' : null].filter(Boolean).join(' ') || null,
-    canAdd: !compact,
-    canEditRows: canEditRows && canWrite(),
+    canEdit: !compact && canEditRows && canWrite(),
     locked: r => Boolean(r.transfer_id),
     trailingActions: canWrite() ? row => {
       const actions = transferActions(row, () => list.reload(), onHistory);
@@ -57,8 +56,8 @@ export function createIncomingList(refs, { fixedQuery = {}, showRegistry = true,
       { key: 'link', label: 'Лицевой счёт / категория', render: (r) => withExported(withAttention(linkCell(r, refs), r), r) },
       { key: 'bank_account_id', label: 'Счёт', render: (r) => bankCell(refs.banks.find(b => b.id === r.bank_account_id)) },
       showRegistry ? { key: 'registry_id', label: 'Источник', render: (r) => sourceCell(r, refs) } : null,
-      { key: 'purpose', label: 'Назначение' },
-      { key: 'comment', label: 'Комментарий' },
+      !compact && { key: 'purpose', label: 'Назначение' },
+      !compact && { key: 'comment', label: 'Комментарий' },
     ].filter(Boolean),
     emptyMessage: 'Платежей не найдено',
     deleteMessage: (r) => `Удалить платёж ${formatMoney(r.amount)}${r.payer_name ? ` от «${r.payer_name}»` : ''}?`,
@@ -180,7 +179,7 @@ export async function incomingPaymentsPage(container) {
   ]));
 }
 
-// Окно детализации: сводка реестра и его платежи (их можно привязывать к лицевым счетам, как на странице реестра).
+// Окно детализации: сводка реестра и его платежи с возможностью переноса.
 export function openRegistryDetails(refs, { id, file_name }) {
   const body = el('div', {}, el('div', { class: 'table-status' }, 'Загрузка…'));
   const modal = openModal({ title: `Реестр ${file_name}`, content: body, wide: true });

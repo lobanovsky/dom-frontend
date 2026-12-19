@@ -12,7 +12,7 @@ test('предупреждение при переносе и отмене уч�
 test('выбор получателя ограничен открытыми ЛС того же назначения без исходного счёта', () => {
   for (const purpose of ['utilities', 'capital_repair']) {
     assert.deepEqual(transferFilters({ personal_account_purpose: purpose, personal_account_id: 7 }),
-      { purpose, status: 'active', exclude_id: 7 });
+      { purpose, status: 'active', contains: true, exclude_id: 7 });
   }
 });
 

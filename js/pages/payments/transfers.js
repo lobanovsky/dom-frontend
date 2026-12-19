@@ -18,7 +18,7 @@ export function exportWarning(row) {
 }
 
 export function transferFilters(row) {
-  return { purpose: row.personal_account_purpose, status: 'active', exclude_id: row.personal_account_id };
+  return { purpose: row.personal_account_purpose, status: 'active', contains: true, exclude_id: row.personal_account_id };
 }
 
 export function transferSummary(row) {
@@ -36,7 +36,7 @@ export function transferActions(row, reload, onHistory) {
       title: `Перенос с ЛС ${row.personal_account_number} (${accountPurposes[row.personal_account_purpose]}) · ${formatDate(row.payment_date)} · ${formatMoney(row.amount)}`,
       fields: [
         ...(row.export_id ? [{ type: 'section', virtual: true, label: 'Платёж уже выгружен', help: exportWarning(row) }] : []),
-        { type: 'picker', name: 'target_id', label: 'На лицевой счёт', required: true, full: true, component: entityPicker('personal_account', { filters: transferFilters(row) }), help: 'Выберите открытый счёт той же организации. В поиске доступны только счета с тем же назначением.' },
+        { type: 'picker', name: 'target_id', label: 'На лицевой счёт', required: true, full: true, component: entityPicker('personal_account', { filters: transferFilters(row), limit: 30 }), help: 'Введите от двух цифр из любой части номера. Сначала показаны совпадения по последним цифрам. Выберите открытый счёт той же организации.' },
         numberField('amount', 'Сумма переноса, ₽', { required: true, min: 0.01, max: row.amount, step: 0.01, help: 'Для частичного переноса уменьшите сумму.' }),
         textField('reason', 'Основание', { required: true }),
         textField('comment', 'Комментарий', { full: true }),
