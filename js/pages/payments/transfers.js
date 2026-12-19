@@ -21,18 +21,16 @@ export function transferFilters(row) {
   return { purpose: row.personal_account_purpose, status: 'active', exclude_id: row.personal_account_id };
 }
 
-export function transferActions(row, reload, admin) {
-  const history = el('a', { href: `/payment-transfers?payment_id=${row.id}` }, 'История переносов');
-  if (row.transfer_id) {
-    const rest = Math.round(row.amount * 100) - Math.round(row.transfer_amount * 100);
-    return [el('div', {}, [
-      el('strong', {}, rest ? 'Частичный перенос' : 'Перенесён'),
-      el('div', {}, `${formatMoney(row.transfer_amount)} → ${row.transfer_target}`),
-      rest ? el('div', {}, `Остаток на исходном ЛС — ${formatMoney(rest / 100)}`) : null,
-      admin ? history : null,
-    ])];
-  }
-  if (!admin || !row.personal_account_id || !accountPurposes[row.personal_account_purpose]) return [];
+export function transferSummary(row) {
+  const rest = Math.round(row.amount * 100) - Math.round(row.transfer_amount * 100);
+  const moved = `${formatMoney(row.transfer_amount)} → ЛС ${row.transfer_target}`;
+  return rest ? `Частичный перенос. ${moved}. На исходном ЛС осталось ${formatMoney(rest / 100)}` : `Перенесён. ${moved}`;
+}
+
+export function transferActions(row, reload, onHistory) {
+  if (!row.personal_account_id || row.deleted_at) return [];
+  const history = el('a', { href: `/payment-transfers?payment_id=${row.id}`, onclick: onHistory }, 'История переносов');
+  if (row.transfer_id || !accountPurposes[row.personal_account_purpose]) return [history];
   function open() {
     openEntityForm({
       title: `Перенос с ЛС ${row.personal_account_number} (${accountPurposes[row.personal_account_purpose]}) · ${formatDate(row.payment_date)} · ${formatMoney(row.amount)}`,
@@ -48,7 +46,7 @@ export function transferActions(row, reload, admin) {
       save: transfersApi.create, onSaved: reload, submitLabel: 'Подтвердить перенос', successMessage: 'Перенос выполнен',
     });
   }
-  return [el('button', { type: 'button', class: 'btn btn-sm', onclick: open }, 'Перенести'), history];
+  return [el('button', { type: 'button', class: 'btn btn-sm', onclick: open }, 'Перенести платёж'), history];
 }
 
 export function transfersPage(container, params, query = {}) {

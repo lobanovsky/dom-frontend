@@ -17,6 +17,7 @@ export function openModal({ title, content, onClose, wide = false, initialFocus 
 
   function onKeydown(event) {
     if (event.key === 'Escape') {
+      if ('showPopover' in dialog && dialog.querySelector('[popover]:popover-open')) return;
       close();
       return;
     }

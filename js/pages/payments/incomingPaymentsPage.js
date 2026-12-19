@@ -1,4 +1,5 @@
-import { transferActions } from './transfers.js';
+import { paymentPopover } from '../../ui/paymentPopover.js';
+import { transferActions, transferSummary } from './transfers.js';
 import { el } from '../../lib/dom.js';
 import { openModal } from '../../ui/modal.js';
 import { createCrudList } from '../../ui/crudList.js';
@@ -19,7 +20,7 @@ import { openOutgoingPaymentReport } from './outgoingPaymentReportPage.js';
 // Список входящих платежей. Используется и на странице «Входящие платежи», и на странице реестра
 // (fixedQuery: {registry_id}, showRegistry: false) и на странице выписки (fixedQuery: {statement_id}).
 // selection — колонка галочек для выгрузки в реестр (ui/exportSelection.js), только на странице «Входящие».
-export function createIncomingList(refs, { fixedQuery = {}, showRegistry = true, compact = false, selection, canEditRows = true } = {}) {
+export function createIncomingList(refs, { fixedQuery = {}, showRegistry = true, compact = false, selection, canEditRows = true, onHistory } = {}) {
   const fields = incomingPaymentFields({ banks: refs.banks, categories: refs.incomingCategories });
   const list = createCrudList({
     entityTitle: 'Платёж',
@@ -33,6 +34,10 @@ export function createIncomingList(refs, { fixedQuery = {}, showRegistry = true,
     canAdd: !compact,
     canEditRows: canEditRows && canWrite(),
     locked: r => Boolean(r.transfer_id),
+    trailingActions: canWrite() ? row => {
+      const actions = transferActions(row, () => list.reload(), onHistory);
+      return actions.length ? [paymentPopover('Действия с платежом', '⋮', actions)] : [];
+    } : null,
     selection,
     filters: compact ? [] : [
       { name: 'bank_account_id', label: 'Счёт', type: 'select', options: bankFilterOptions(refs.banks) },
@@ -50,9 +55,7 @@ export function createIncomingList(refs, { fixedQuery = {}, showRegistry = true,
       { key: 'payer_name', label: 'От кого' },
       { key: 'amount', label: 'Сумма', render: (r) => el('span', { class: 'nowrap' }, formatMoney(r.amount)) },
       { key: 'link', label: 'Лицевой счёт / категория', render: (r) => withExported(withAttention(linkCell(r, refs), r), r) },
-      { key: 'transfer', label: 'Перенос', render: r => !r.deleted_at
-        ? el('div', { class: 'contact-list' }, transferActions(r, () => list.reload(), canWrite())) : '' },
-      { key: 'bank_account_id', label: 'Счёт', render: (r) => refs.bankName(r.bank_account_id) },
+      { key: 'bank_account_id', label: 'Счёт', render: (r) => bankCell(refs.banks.find(b => b.id === r.bank_account_id)) },
       showRegistry ? { key: 'registry_id', label: 'Источник', render: (r) => sourceCell(r, refs) } : null,
       { key: 'purpose', label: 'Назначение' },
       { key: 'comment', label: 'Комментарий' },
@@ -75,12 +78,24 @@ function withExported(node, r) {
   return el('div', {}, [node, el('div', {}, el('a', { class: 'badge badge-success', href: '/payment-exports', title: `Выгружен в реестр ${r.export_file_name || ''}` }, '✓ Выгружен'))]);
 }
 
+export function compactBankLabel(bank) {
+  return `${bank.is_special ? 'Капремонт' : 'ЖКУ'} · ${bank.number.slice(-3)}`;
+}
+
+function bankCell(bank) {
+  if (!bank) return '';
+  const label = compactBankLabel(bank);
+  const full = [bank.number, bank.description].filter(Boolean).join(' · ');
+  return paymentPopover(full, label, full, bank.is_special ? 'payment-capital' : 'payment-utilities');
+}
+
 function linkCell(r, refs) {
   if (!r.personal_account_number && !r.category_id) return el('span', { class: 'badge badge-neutral' }, 'Не привязан');
   const origin = originLabel(r);
-  return el('div', {}, [
+  const summary = r.transfer_id ? transferSummary(r) : '';
+  return el('div', { class: 'payment-link', title: origin }, [
     r.personal_account_number ? accountLink(r) : refs.categoryBadge(r.category_id),
-    origin ? el('div', { class: 'assigned-by' }, origin) : null,
+    summary ? paymentPopover(summary, '⇄', summary, 'payment-moved') : null,
   ]);
 }
 
@@ -89,8 +104,8 @@ function accountLink(r) {
   const capital = r.personal_account_purpose === 'capital_repair';
   const text = `${capital ? '⛑ ' : ''}ЛС ${r.personal_account_number}`;
   const cls = capital ? 'account-link account-link--capital' : 'account-link';
-  if (!r.premises_id) return el('span', { class: cls, title: capital ? 'Лицевой счёт капремонта' : null }, text);
-  return el('a', { class: cls, href: `/premises/${r.premises_id}`, title: capital ? 'Лицевой счёт капремонта. Открыть помещение' : 'Открыть помещение' }, text);
+  if (!r.premises_id) return el('span', { class: cls, title: originLabel(r) || null }, text);
+  return el('a', { class: cls, href: `/premises/${r.premises_id}`, title: [originLabel(r), 'Открыть помещение'].filter(Boolean).join(' · ') }, text);
 }
 
 // Кнопка «Скачать в Excel»: все платежи по текущим фильтрам списка (на сервере есть предел по числу строк).
@@ -137,9 +152,9 @@ export function sourceCell(r, refs) {
     return el('button', {
       type: 'button', class: 'btn btn-ghost btn-sm', title: 'Показать платежи реестра',
       onclick: () => openRegistryDetails(refs, { id: r.detail_registry_id, file_name: r.detail_registry_file_name }),
-    }, `Реестр ${r.detail_registry_file_name} · ${payments(r.detail_count || 0)} ▸`);
+    }, `${r.detail_registry_file_name || 'Реестр'} · ${payments(r.detail_count || 0)} ▸`);
   }
-  if (r.registry_id) return el('a', { href: `/payment-registries/${r.registry_id}` }, registryLabel(r));
+  if (r.registry_id) return el('a', { href: `/payment-registries/${r.registry_id}` }, r.registry_file_name || registryLabel(r));
   if (r.statement_id) return el('a', { href: `/bank-statements/${r.statement_id}` }, `Выписка № ${r.statement_id}`);
   return 'Вручную';
 }
@@ -171,7 +186,7 @@ export function openRegistryDetails(refs, { id, file_name }) {
   const modal = openModal({ title: `Реестр ${file_name}`, content: body, wide: true });
   modal.dialog.classList.add('modal-dialog--xl');
   paymentRegistriesApi.get(id).then((registry) => {
-    const list = createIncomingList(refs, { fixedQuery: { registry_id: registry.id }, showRegistry: false, compact: true });
+    const list = createIncomingList(refs, { fixedQuery: { registry_id: registry.id }, showRegistry: false, compact: true, onHistory: modal.close });
     body.replaceChildren(
       el('p', { class: 'field-help' }, [
         `Платежей в реестре: ${registry.payments_count}, на сумму ${formatMoney(registry.total_transferred)}${registry.payment_amount === registry.total_transferred ? ' — совпадает с платежом из банка' : ''}. `,
