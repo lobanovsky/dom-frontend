@@ -14,7 +14,7 @@ import { describeApiError } from '../../lib/apiErrors.js';
 import { canWrite } from '../../lib/permissions.js';
 import { saveFile } from '../../ui/saveFile.js';
 import { notFoundView, definitionList, deletedBanner } from '../common.js';
-import { buildingLabel } from '../../lib/buildings.js';
+import { buildingLabel, premisesAreaRows } from '../../lib/buildings.js';
 
 export async function buildingPage(container, { id }) {
   container.replaceChildren(el('div', { class: 'table-status' }, 'Загрузка…'));
@@ -43,6 +43,7 @@ export async function buildingPage(container, { id }) {
       ['Этажей', building.floors],
       ['Подъездов', building.entrances],
       ['Общая площадь', formatArea(building.total_area)],
+      ...premisesAreaRows(building.premises_areas),
     ]));
   }
 
@@ -74,7 +75,7 @@ export async function buildingPage(container, { id }) {
       fields: buildingFields(organizations),
       entity: building,
       save: (body) => buildingsApi.update(building.id, body),
-      onSaved: (saved) => { building = saved; renderInfo(); },
+      onSaved: (saved) => { building = { ...building, ...saved }; renderInfo(); },
     });
   }
 
@@ -104,10 +105,25 @@ export async function buildingPage(container, { id }) {
     }
   }
 
+  let areaRequest = 0;
   const premises = createCrudList({
     entityTitle: 'Помещение',
     addLabel: 'Добавить помещение',
     api: premisesApi,
+    async onChanged() {
+      const current = ++areaRequest;
+      try {
+        const updated = await buildingsApi.get(id);
+        if (current !== areaRequest) return;
+        building.premises_areas = updated.premises_areas;
+        renderInfo();
+      } catch (err) {
+        if (current !== areaRequest) return;
+        delete building.premises_areas;
+        renderInfo();
+        toast.error('Не удалось обновить площади помещений. ' + describeApiError(err).message);
+      }
+    },
     fields: premisesFields,
     fixedQuery: { building_id: building.id },
     fixed: { building_id: building.id },
