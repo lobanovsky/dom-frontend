@@ -34,7 +34,6 @@ export async function buildingPage(container, { id }) {
     title.textContent = buildingLabel(building);
     const org = organizations.find((o) => o.id === building.organization_id);
     info.replaceChildren(definitionList([
-      ['Название', building.name],
       ['Адрес', building.address],
       ['Тип', label(buildingKinds, building.kind)],
       ['Организация', org ? org.name : ''],
