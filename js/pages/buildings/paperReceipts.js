@@ -21,7 +21,8 @@ export async function openPaperReceipts(building) {
   }
   const { items, periods, available } = data;
   const month = el('select', { onchange: update });
-  const download = el('button', { type: 'button', class: 'btn btn-primary', onclick: print }, 'Скачать единый PDF');
+  const downloadLabel = 'Скачать единый PDF';
+  const download = el('button', { type: 'button', class: 'btn btn-primary', onclick: print }, downloadLabel);
   const summary = el('strong');
   const status = el('p', { class: 'field-help', role: 'status' });
   const error = el('p', { class: 'form-error', role: 'alert' });
@@ -86,15 +87,22 @@ export async function openPaperReceipts(building) {
 
   async function print() {
     filters.disabled = month.disabled = download.disabled = true;
-    status.textContent = 'Готовим PDF…';
+    download.setAttribute('aria-busy', 'true');
+    download.textContent = 'Формируем PDF…';
+    status.textContent = 'Собираем квитанции в один файл. Скачивание начнётся автоматически.';
     error.textContent = '';
+    let started = false;
     try {
       saveFile(await paperReceiptsApi.pdf(building.id, month.value));
+      started = true;
     } catch (err) {
       error.textContent = describeApiError(err).message;
     } finally {
+      download.removeAttribute('aria-busy');
+      download.textContent = downloadLabel;
       filters.disabled = false;
       update();
+      if (started) status.textContent = 'PDF готов. Скачивание началось.';
     }
   }
 

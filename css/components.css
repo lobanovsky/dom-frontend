@@ -2059,3 +2059,23 @@ a.account-link:hover { text-decoration: underline; }
 .paper-list label { display: flex; align-items: center; gap: 8px; padding: 10px 6px; cursor: pointer; }
 .paper-selection input[type="checkbox"] { width: 18px; height: 18px; flex: none; }
 .building-actions { flex-wrap: wrap; }
+
+.paper-download .btn[aria-busy="true"] {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  opacity: 1;
+  cursor: progress;
+}
+.paper-download .btn[aria-busy="true"]::before {
+  content: "";
+  width: 1em;
+  height: 1em;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: service-access-spin .8s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .paper-download .btn[aria-busy="true"]::before { animation: none; }
+}
