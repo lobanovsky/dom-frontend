@@ -1,3 +1,4 @@
+import { openPaperReceipts } from './paperReceipts.js';
 import { openResidentWindow } from '../../ui/residentWindow.js';
 import { el } from '../../lib/dom.js';
 import { createCrudList } from '../../ui/crudList.js';
@@ -147,9 +148,10 @@ export async function buildingPage(container, { id }) {
     el('nav', { class: 'breadcrumbs' }, [el('a', { href: '/buildings' }, 'Дома'), ' / ']),
     el('div', { class: 'section-header' }, [
       title,
-      el('div', { class: 'header-actions' }, [
+      el('div', { class: 'header-actions building-actions' }, [
         el('button', { type: 'button', class: 'btn', onclick: downloadRegistry }, 'Реестр собственников (PDF)'),
         ...(canWrite() ? [
+          el('button', { type: 'button', class: 'btn', onclick: () => openPaperReceipts(building) }, 'Создание квитанций для печати'),
           el('button', { type: 'button', class: 'btn', onclick: importData }, 'Импорт из Excel'),
           el('button', { type: 'button', class: 'btn', onclick: () => openResidentWindow(building) }, 'Приём показаний ЛК'),
           el('button', { type: 'button', class: 'btn', onclick: edit }, 'Изменить'),

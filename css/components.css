@@ -2051,3 +2051,11 @@ a.account-link:hover { text-decoration: underline; }
 
 .billing-actions { flex-wrap: wrap; }
 .billing-actions > .btn { flex: none; width: auto; max-width: 100%; }
+
+.paper-selection { border: 0; padding: 0; min-width: 0; }
+.paper-selection legend { font-weight: 600; }
+.paper-download .btn { width: auto; }
+.paper-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); max-height: 42vh; overflow-y: auto; }
+.paper-list label { display: flex; align-items: center; gap: 8px; padding: 10px 6px; cursor: pointer; }
+.paper-selection input[type="checkbox"] { width: 18px; height: 18px; flex: none; }
+.building-actions { flex-wrap: wrap; }

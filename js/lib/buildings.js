@@ -20,3 +20,8 @@ export function premisesAreaRows(areas) {
     return [label, missing ? `${value} (без указанной площади: ${missing})` : value];
   });
 }
+
+export function paperPeriods(items, periods, available) {
+  const kinds = new Set(items.filter(item => item.paper_receipt).map(item => item.kind));
+  return periods.filter(period => [...kinds].every(kind => available[period].includes(kind)));
+}

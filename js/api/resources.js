@@ -339,3 +339,9 @@ export const billingApi = {
   history: (id, month) => client.get(`/api/v1/accounts/${id}/billing`, { query: { month } }),
   export: id => client.download(`/api/v1/billing/${id}/export`),
 };
+
+export const paperReceiptsApi = {
+  list: id => client.get(`/api/v1/buildings/${id}/paper-receipts`),
+  set: (id, enabled) => client.put(`/api/v1/premises/${id}/paper-receipt`, { enabled }),
+  pdf: (id, period) => client.download(`/api/v1/buildings/${id}/paper-receipts/pdf`, { query: { period } }),
+};
