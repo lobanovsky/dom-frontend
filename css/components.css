@@ -1853,7 +1853,11 @@ a.account-link:hover { text-decoration: underline; }
 .debtors-header-actions > :is(select, .btn) { height: 35px; min-height: 35px; box-sizing: border-box; }
 .debtors-header-actions > select { width: auto; max-width: 100%; }
 .debtors-header-actions > .btn { flex: none; white-space: nowrap; }
-.debtors-upload-controls { display: grid; grid-template-columns: minmax(150px, 210px) minmax(220px, 1fr) auto; gap: 10px; align-items: center; }
+.debtors-upload-controls { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 10px; align-items: center; }
+.debtors-upload-controls > input { min-width: 0; width: 100%; }
+.debtors-upload-period:empty { display: none; }
+.debtors-upload-period label { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.debtors-upload-period input { width: auto; }
 .debtors-upload-controls .btn { width: max-content; min-width: 150px; white-space: nowrap; }
 .debtors-list-toolbar { display: grid; grid-template-columns: minmax(0, 2fr) minmax(240px, 1fr); gap: 12px; align-items: start; margin: 16px 0; }
 .debtors-category-filters { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -1875,7 +1879,7 @@ a.account-link:hover { text-decoration: underline; }
 .table-radio-filter .gate-kind-option input { padding: 0; flex-shrink: 0; }
 
 @media (max-width: 768px) {
-  .debtors-upload-controls { grid-template-columns: 1fr; }
+  .debtors-upload-controls { grid-template-columns: minmax(0, 1fr); }
   .debtors-upload-controls .btn { width: 100%; }
   .debtors-list-toolbar { grid-template-columns: 1fr; }
   .table-toolbar:has(.table-radio-filter) > :is(.field:has(.table-radio-filter), .field--search, .gate-building-filter) {

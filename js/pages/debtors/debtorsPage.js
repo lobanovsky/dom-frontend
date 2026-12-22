@@ -3,7 +3,7 @@ import { el } from '../../lib/dom.js';
 import { describeApiError } from '../../lib/apiErrors.js';
 import { confirmDialog } from '../../ui/confirmDialog.js';
 import { formatMoney, formatPhone } from '../../lib/format.js';
-import { currentMonth } from '../../lib/calculation.js';
+import { debtorPeriod } from '../../lib/debtorPeriod.js';
 import { monthLabel } from '../../lib/format.js';
 import { openModal } from '../../ui/modal.js';
 import { saveFile } from '../../ui/saveFile.js';
@@ -162,21 +162,44 @@ export async function debtorsPage(container) {
       });
       if (!ok) return;
     }
-    button.disabled = true;
+    fileInput.disabled = periodInput.disabled = button.disabled = true;
     try {
       await debtorsApi.import(period, file);
       await loadReports(period);
     } catch (error) {
       openModal({ title: 'Не удалось загрузить отчёт', content: el('p', {}, describeApiError(error).message) });
-    } finally { button.disabled = false; }
+    } finally {
+      fileInput.disabled = periodInput.disabled = false;
+      syncUpload();
+    }
   };
 
-  const fileInput = el('input', { type: 'file', accept: '.xlsx', class: 'form-control', 'aria-label': 'Файл с долгами', onchange: () => {
-    const match = fileInput.files?.[0]?.name.match(/\b(20\d{2}-(?:0[1-9]|1[0-2]))\b/);
-    if (match) periodInput.value = match[1];
-  } });
-  const periodInput = el('input', { type: 'month', class: 'form-control', value: currentMonth(), 'aria-label': 'Месяц отчёта' });
-  const uploadButton = el('button', { type: 'button', class: 'btn btn-primary', onclick: () => upload(fileInput.files?.[0], periodInput.value, uploadButton) }, 'Загрузить Excel');
+  const periodBox = el('div', { class: 'debtors-upload-period', 'aria-live': 'polite' });
+  const periodInput = el('input', { type: 'month', class: 'form-control', required: true, oninput: syncUpload });
+  const fileInput = el('input', { type: 'file', accept: '.xlsx', class: 'form-control', 'aria-label': 'Файл с долгами', onchange: selectFile });
+  const uploadButton = el('button', { type: 'button', class: 'btn btn-primary', disabled: true,
+    onclick: () => upload(fileInput.files?.[0], periodInput.value, uploadButton) }, 'Загрузить Excel');
+
+  function syncUpload() {
+    uploadButton.disabled = !fileInput.files?.length || !/^\d{4}-(0[1-9]|1[0-2])$/.test(periodInput.value);
+  }
+
+  function editPeriod() {
+    periodBox.replaceChildren(el('label', {}, ['Месяц отчёта', periodInput]));
+    periodInput.focus();
+  }
+
+  function selectFile() {
+    const file = fileInput.files?.[0];
+    periodInput.value = debtorPeriod(file?.name);
+    syncUpload();
+    periodBox.replaceChildren();
+    if (!file) return;
+    if (!periodInput.value) return editPeriod();
+    periodBox.append(`Период: ${monthLabel(periodInput.value).toLowerCase()} `,
+      el('button', { type: 'button', class: 'link-button', onclick: editPeriod }, 'Изменить'));
+  }
+
   const searchInput = el('input', { type: 'search', class: 'form-control', placeholder: 'Лицевой счёт, помещение, ФИО, телефон или email', oninput: () => { search = searchInput.value.trim().toLocaleLowerCase('ru'); render(); } });
   const reportButton = el('button', { type: 'button', class: 'btn', disabled: true, onclick: () => {
     openDebtorsReport({ period: selectedPeriod, rows: filteredRows(), selectedCategories: [...selectedCategories], search: searchInput.value.trim() });
@@ -304,7 +327,7 @@ export async function debtorsPage(container) {
     el('div', { class: 'section-header' }, [el('h1', {}, 'Должники'), el('div', { class: 'header-actions debtors-header-actions' }, [periodSelect, editable ? undoButton : null, exportButton, reportButton])]),
     editable ? el('div', { class: 'card debtors-import-card' }, [
       el('p', { class: 'muted' }, 'Загрузите Excel-отчёт из «Домовладельца». Берётся столбец «Долг на конец»; в список попадают только положительные долги. Повторная загрузка месяца заменит его снимок.'),
-      el('div', { class: 'debtors-upload-controls' }, [periodInput, fileInput, uploadButton]),
+      el('div', { class: 'debtors-upload-controls' }, [fileInput, periodBox, uploadButton]),
     ]) : null,
     el('div', { class: 'debtors-list-toolbar' }, [
       el('div', {}, [categoryFilters, categoryHint]),
