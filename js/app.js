@@ -1,3 +1,4 @@
+import { mailingsPage } from './pages/mailingsPage.js';
 import { announcementsPage } from './pages/announcementsPage.js';
 import { outgoingPaymentReportPage } from './pages/payments/outgoingPaymentReportPage.js';
 import { billingPage } from './pages/payments/billingPage.js';
@@ -73,6 +74,7 @@ const routes = [
   { pattern: '/gate-access/vehicles', mount: (c) => canManageGate() ? gateCatalogPage(c) : adminOnly(gateCatalogPage)(c) },
   { pattern: '/gate-access/passage-log', mount: (c) => canManageGate() ? gatePassageLogPage(c) : adminOnly(gatePassageLogPage)(c) },
   { pattern: '/gate-access/service', mount: (c) => canManageGate() ? gateServiceAccessPage(c) : adminOnly(gateServiceAccessPage)(c) },
+  { pattern: '/resident-mailings', mount: adminOnly(mailingsPage) },
   { pattern: '/resident-announcements', mount: adminOnly(announcementsPage) },
   { pattern: '/resident-requests', mount: (c) => canManageGate() ? residentRequestsPage(c) : adminOnly(residentRequestsPage)(c) },
   { pattern: '/organizations', mount: organizationsPage },
