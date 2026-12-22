@@ -36,7 +36,7 @@ export function mailingsPage(container) {
   const preview = el('button', { class: 'btn btn-primary', disabled: true }, 'Предпросмотр');
   const notice = el('p', { class: 'form-error' });
   const history = el('div');
-  let timer, modal, requestId, enabled = false, disposed = false, version = 0;
+  let timer, modal, historyModal, requestId, enabled = false, disposed = false, version = 0;
 
   function useTemplate() {
     if ((subject.value || message.value) && !confirm('Заменить тему и текст письма шаблоном?')) return;
@@ -49,6 +49,25 @@ export function mailingsPage(container) {
     requestId = null;
   }
 
+  async function showDetails(row) {
+    const content = el('div', { style: 'overflow-wrap:anywhere' }, 'Загрузка…');
+    historyModal = openModal({ title: 'Рассылка от ' + formatDateTime(row.created_at), wide: true, content });
+    try {
+      const { body, recipients } = await client.get(path + '/' + row.id);
+      content.replaceChildren(
+        el('h3', {}, row.subject),
+        el('p', {}, row.building + ' · ' + groupNames(row.kinds)),
+        el('p', { style: 'white-space:pre-wrap' }, body),
+        el('details', {}, [
+          el('summary', {}, 'Адреса получателей (' + recipients.length + ')'),
+          el('ul', {}, recipients.map(email => el('li', {}, email))),
+        ]),
+      );
+    } catch (e) {
+      content.textContent = describeApiError(e).message;
+    }
+  }
+
   async function refresh() {
     const current = ++version;
     clearTimeout(timer);
@@ -59,7 +78,9 @@ export function mailingsPage(container) {
       notice.textContent = enabled ? '' : 'Отправка почты не настроена. Доступен только предпросмотр.';
       const rows = result.items || [];
       history.replaceChildren(renderTable({ rows, columns: [
-        { label: 'Тема', key: 'subject', primary: true },
+        { label: 'Тема', primary: true, render: row => el('button', {
+          type: 'button', class: 'link-button', onclick: () => showDetails(row),
+        }, row.subject) },
         { label: 'Дата', render: row => formatDateTime(row.created_at) },
         { label: 'Автор', key: 'author' },
         { label: 'Дом', key: 'building' },
@@ -135,5 +156,5 @@ export function mailingsPage(container) {
     preview.disabled = !items.length;
   }).catch(e => toast.error(describeApiError(e).message));
   refresh();
-  return () => { disposed = true; clearTimeout(timer); modal?.close(); };
+  return () => { disposed = true; clearTimeout(timer); modal?.close(); historyModal?.close(); };
 }
