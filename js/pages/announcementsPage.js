@@ -51,6 +51,7 @@ export function announcementsPage(container) {
     });
     const modal = openModal({ title:a.title, content:el('div', { style:'overflow-wrap:anywhere' }, [
       el('p', {}, [a.address,a.author,a.name,states[a.status]].join(' · ')),
+      el('p', {}, 'Уникальных просмотров — ' + (a.views ?? 0)),
       el('strong', {}, [categories[a.category],kinds[a.kind],price(a)].join(' · ')),
       el('p', { style:'white-space:pre-wrap' }, a.description), contacts,
       a.hidden_reason && el('p', {}, 'Причина скрытия — '+a.hidden_reason),
@@ -75,6 +76,7 @@ export function announcementsPage(container) {
         { label:'Цена', render:price },
         { label:'Дата', render:a=>formatDateTime(a.published_at) },
         { label:'Состояние', render:a=>states[a.status] },
+        { label:'Просмотры', key:'views' },
         { label:'Жалобы', key:'reports' },
       ] }), el('div', { class:'form-actions' }, [
         offset>0 && button('Назад',()=>load(offset-20)),
