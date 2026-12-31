@@ -31,7 +31,12 @@ export function paymentPopover(label, symbol, content, className = '') {
     const options = { signal: controller.signal, capture: true };
     window.addEventListener('scroll', position, options);
     window.addEventListener('resize', position, options);
-    panel.addEventListener('beforetoggle', () => controller.abort(), { once: true });
+    const observer = new ResizeObserver(position);
+    observer.observe(panel);
+    panel.addEventListener('beforetoggle', () => {
+      observer.disconnect();
+      controller.abort();
+    }, { once: true });
   });
   panel.addEventListener('click', event => {
     if (event.target.closest('button, a')) panel.hidePopover();

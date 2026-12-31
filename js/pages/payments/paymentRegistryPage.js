@@ -5,20 +5,25 @@ import { describeApiError } from '../../lib/apiErrors.js';
 import { toast } from '../../ui/toast.js';
 import { notFoundView, definitionList } from '../common.js';
 import { loadPaymentRefs } from './common.js';
-import { createIncomingList, assignActions } from './incomingPaymentsPage.js';
+import { createIncomingList, assignActions, focusedPayment } from './incomingPaymentsPage.js';
 import { canWrite } from '../../lib/permissions.js';
 
 // Реестр: сводка по файлу и таблица его платежей.
-export async function paymentRegistryPage(container, { id }) {
+export async function paymentRegistryPage(container, { id }, query = {}) {
   container.replaceChildren(el('div', { class: 'table-status' }, 'Загрузка…'));
   let registry;
   let refs;
   try {
-    [registry, refs] = await Promise.all([paymentRegistriesApi.get(id), loadPaymentRefs()]);
+    [registry, refs] = await Promise.all([paymentRegistriesApi.get(id), query.payment_id ? null : loadPaymentRefs()]);
   } catch (err) {
     container.replaceChildren(notFoundView(describeApiError(err).message, '/payment-registries', 'К списку реестров'));
     return;
   }
+
+  if (query.payment_id) return focusedPayment(container, query.payment_id, {
+    title: 'Реестр № ' + (registry.registry_number || registry.id), href: '/payment-registries/' + registry.id,
+    back: 'Показать весь реестр', source: 'registry_id', id: registry.id,
+  });
 
   const list = createIncomingList(refs, { fixedQuery: { registry_id: registry.id }, showRegistry: false, canEditRows: false });
   container.replaceChildren(el('div', { class: 'page' }, [

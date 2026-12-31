@@ -2018,7 +2018,12 @@ a.account-link:hover { text-decoration: underline; }
 }
 .payment-utilities { background: #e3f5ea; color: #17613c; }
 .payment-capital { background: #ffedd5; color: #914009; }
+.transfer-payment { min-width: 12rem; white-space: normal; overflow-wrap: anywhere; }
+.transfer-payment > div { margin-top: 4px; }
+.transfer-details:not(:empty) { display: grid; gap: 4px; margin-top: 8px; }
 .payment-popover {
+  max-height: calc(100dvh - 24px);
+  overflow-y: auto;
   position: fixed;
   inset: auto;
   margin: 0;

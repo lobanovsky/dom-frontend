@@ -1,13 +1,14 @@
 import { paymentPopover } from '../../ui/paymentPopover.js';
-import { transferActions, transferSummary } from './transfers.js';
+import { transferActions, transferIndicator, transferSummary } from './transfers.js';
 import { el } from '../../lib/dom.js';
+import { definitionList } from '../common.js';
 import { openModal } from '../../ui/modal.js';
 import { createCrudList } from '../../ui/crudList.js';
 import { incomingPaymentsApi, outgoingPaymentsApi, paymentRegistriesApi } from '../../api/resources.js';
 import { saveFile } from '../../ui/saveFile.js';
 import { toast } from '../../ui/toast.js';
 import { incomingPaymentFields } from '../fields.js';
-import { formatAmount, formatMoney, formatTime, monthLabel, registryLabel } from '../../lib/format.js';
+import { formatAmount, formatMoney, formatDate, formatTime, monthLabel, registryLabel } from '../../lib/format.js';
 import { describeApiError } from '../../lib/apiErrors.js';
 import { loadPaymentRefs, bankFilterOptions, categoryFilterOptions, dateFilters, seasonRowClass, dateWithSeason } from './common.js';
 import { openAssignDialog, openAssignHistory } from '../../ui/assignDialog.js';
@@ -53,7 +54,7 @@ export function createIncomingList(refs, { fixedQuery = {}, showRegistry = true,
       { key: 'payment_date', label: 'Дата', primary: true, render: (r) => dateWithSeason(r, r.payment_time ? ` ${formatTime(r.payment_time)}` : '') },
       { key: 'payer_name', label: 'От кого' },
       { key: 'amount', label: 'Сумма', render: (r) => el('span', { class: 'nowrap' }, formatAmount(r.amount)) },
-      { key: 'link', label: 'Лицевой счёт / категория', render: (r) => withExported(withAttention(linkCell(r, refs), r), r) },
+      { key: 'link', label: 'Лицевой счёт / категория', render: (r) => withExported(withAttention(linkCell(r, refs, onHistory), r), r) },
       { key: 'bank_account_id', label: 'Счёт', render: (r) => bankCell(refs.banks.find(b => b.id === r.bank_account_id)) },
       showRegistry ? { key: 'registry_id', label: 'Источник', render: (r) => sourceCell(r, refs) } : null,
       !compact && { key: 'purpose', label: 'Назначение' },
@@ -88,13 +89,12 @@ function bankCell(bank) {
   return paymentPopover(full, label, full, bank.is_special ? 'payment-capital' : 'payment-utilities');
 }
 
-function linkCell(r, refs) {
+function linkCell(r, refs, onHistory) {
   if (!r.personal_account_number && !r.category_id) return el('span', { class: 'badge badge-neutral' }, 'Не привязан');
   const origin = originLabel(r);
-  const summary = r.transfer_id ? transferSummary(r) : '';
   return el('div', { class: 'payment-link', title: origin }, [
     r.personal_account_number ? accountLink(r) : refs.categoryBadge(r.category_id),
-    summary ? paymentPopover(summary, '⇄', summary, 'payment-moved') : null,
+    r.transfer_id ? transferIndicator(r, onHistory) : null,
   ]);
 }
 
@@ -158,7 +158,43 @@ export function sourceCell(r, refs) {
   return 'Вручную';
 }
 
-export async function incomingPaymentsPage(container) {
+// Точный переход из журнала не зависит от пагинации и фильтров таблицы.
+export async function focusedPayment(container, paymentId, { title, href, back, source, id }) {
+  const status = el('div', { class: 'table-status' }, 'Загрузка…');
+  container.replaceChildren(el('div', { class: 'page' }, [
+    el('div', { class: 'section-header' }, [el('h1', {}, title), el('a', { class: 'btn', href }, back)]),
+    status,
+  ]));
+  try {
+    if (!/^[1-9]\d*$/.test(paymentId)) throw new Error('Некорректный номер платежа');
+    const row = await incomingPaymentsApi.get(paymentId);
+    if (row.deleted_at || (source && row[source] !== id)) {
+      status.textContent = 'Платёж недоступен в этом документе.';
+      return;
+    }
+    const card = el('div', { class: 'card' }, [
+      el('h2', {}, 'Платёж № ' + row.id),
+      definitionList([
+        ['Дата', [formatDate(row.payment_date), formatTime(row.payment_time)].filter(Boolean).join(' ')],
+        ['Плательщик', row.payer_name],
+        ['Сумма платежа', formatMoney(row.amount)],
+        ['Лицевой счёт', row.personal_account_number && accountLink(row)],
+        ['Перенос', row.transfer_id ? transferSummary(row) : 'Нет действующего переноса'],
+        ['Назначение', row.purpose],
+        ['Комментарий', row.comment],
+      ]),
+      canWrite() && el('a', { href: '/payment-transfers?payment_id=' + row.id }, 'История переносов'),
+    ]);
+    status.replaceWith(card);
+  } catch (error) {
+    status.textContent = describeApiError(error).message;
+  }
+}
+
+export async function incomingPaymentsPage(container, params, query = {}) {
+  if (query.payment_id) return focusedPayment(container, query.payment_id, {
+    title: 'Входящие платежи', href: '/payments/incoming', back: 'Показать все платежи',
+  });
   container.replaceChildren(el('div', { class: 'table-status' }, 'Загрузка…'));
   let refs;
   try {

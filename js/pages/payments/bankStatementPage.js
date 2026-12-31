@@ -4,20 +4,25 @@ import { formatDate, formatMoney } from '../../lib/format.js';
 import { describeApiError } from '../../lib/apiErrors.js';
 import { notFoundView, definitionList } from '../common.js';
 import { loadPaymentRefs } from './common.js';
-import { createIncomingList, assignActions } from './incomingPaymentsPage.js';
+import { createIncomingList, assignActions, focusedPayment } from './incomingPaymentsPage.js';
 import { createOutgoingList } from './outgoingPaymentsPage.js';
 
 // Выписка: сводка по файлу и её платежи (поступления и списания).
-export async function bankStatementPage(container, { id }) {
+export async function bankStatementPage(container, { id }, query = {}) {
   container.replaceChildren(el('div', { class: 'table-status' }, 'Загрузка…'));
   let statement;
   let refs;
   try {
-    [statement, refs] = await Promise.all([bankStatementsApi.get(id), loadPaymentRefs()]);
+    [statement, refs] = await Promise.all([bankStatementsApi.get(id), query.payment_id ? null : loadPaymentRefs()]);
   } catch (err) {
     container.replaceChildren(notFoundView(describeApiError(err).message, '/bank-statements', 'К списку выписок'));
     return;
   }
+
+  if (query.payment_id) return focusedPayment(container, query.payment_id, {
+    title: 'Выписка № ' + statement.id, href: '/bank-statements/' + statement.id,
+    back: 'Показать всю выписку', source: 'statement_id', id: statement.id,
+  });
 
   const fixedQuery = { statement_id: statement.id };
   const incoming = createIncomingList(refs, { fixedQuery, showRegistry: false, canEditRows: false });
