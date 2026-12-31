@@ -6,6 +6,7 @@ import { confirmDialog } from '../../ui/confirmDialog.js';
 import { saveFile } from '../../ui/saveFile.js';
 import { toast } from '../../ui/toast.js';
 import { adjustmentRegistriesApi } from '../../api/resources.js';
+import { textareaField } from '../../lib/fields.js';
 import { adjustmentRegistryFields } from '../fields.js';
 import { formatDate, formatMoney } from '../../lib/format.js';
 import { describeApiError } from '../../lib/apiErrors.js';
@@ -73,6 +74,25 @@ export async function adjustmentRegistriesPage(container) {
     });
   }
 
+  function commentCell(row) {
+    const text = el('div', { style: 'white-space:pre-wrap;overflow-wrap:anywhere' }, row.comment || '');
+    if (!canWrite() || row.deleted_at) return text;
+    const edit = () => openEntityForm({
+      title: 'Комментарий к реестру № ' + row.number,
+      entity: row,
+      fields: [textareaField('comment', 'Комментарий', {
+        full: true, help: 'Только для журнала. Чтобы удалить комментарий, очистите поле и сохраните.',
+      })],
+      save: ({ comment }) => adjustmentRegistriesApi.setComment(row.id, comment ?? ''),
+      onSaved: () => list.reload(),
+      successMessage: 'Комментарий сохранён',
+    });
+    return el('div', {}, [text, el('button', {
+      type: 'button', class: 'link-button', onclick: edit,
+      'aria-label': (row.comment ? 'Изменить' : 'Добавить') + ' комментарий к реестру № ' + row.number,
+    }, row.comment ? 'Изменить' : 'Добавить')]);
+  }
+
   async function remove(r) {
     const ok = await confirmDialog({
       title: 'Удаление из журнала',
@@ -95,7 +115,7 @@ export async function adjustmentRegistriesPage(container) {
       { key: 'premises', label: 'Исходное помещение', render: (r) => `${buildingLabelOf(r)}, ${label(premisesKinds, r.premises_kind)} № ${r.premises_number}` },
       { key: 'amount', label: 'Сумма', render: (r) => r.transfer_id ? `−${formatMoney(r.amount)} / +${formatMoney(r.amount)}` : el('span', { class: 'nowrap' }, formatMoney(r.amount)) },
       { key: 'bank', label: 'Счёт', render: (r) => refs.bankName(r.bank_account_id) },
-      { key: 'comment', label: 'Комментарий', render: (r) => r.comment || '' },
+      { key: 'comment', label: 'Комментарий', render: commentCell },
       { key: 'status', label: 'Состояние', render: (r) => r.transfer_id ? transferAdjustment({ ...r, adjustment_id: r.id }, reload) : el('span', { class: r.resolved_at ? 'badge' : 'badge badge-warning' }, resolvedText(r)) },
       {
         key: 'actions', label: 'Действия',

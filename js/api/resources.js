@@ -243,6 +243,7 @@ export const paymentExportsApi = {
 
 // Корректировочные реестры: файл с условным платежом на лицевой счёт (смена собственника), платежи в системе не создаются.
 export const adjustmentRegistriesApi = {
+  setComment: (id, comment) => client.put(`/api/v1/adjustment-registries/${id}/comment`, { comment }),
   fromTransfer: (id) => client.post(`/api/v1/payment-transfers/${id}/adjustment`),
   setUploaded: (id, uploaded) => client.post(`/api/v1/adjustment-registries/${id}/${uploaded ? 'uploaded' : 'unuploaded'}`),
   list: (query) => client.get('/api/v1/adjustment-registries', { query }),
