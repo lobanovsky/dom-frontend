@@ -20,7 +20,7 @@ export async function paymentRegistryPage(container, { id }) {
     return;
   }
 
-  const list = createIncomingList(refs, { fixedQuery: { registry_id: registry.id }, showRegistry: false });
+  const list = createIncomingList(refs, { fixedQuery: { registry_id: registry.id }, showRegistry: false, canEditRows: false });
   container.replaceChildren(el('div', { class: 'page' }, [
     el('nav', { class: 'breadcrumbs' }, [el('a', { href: '/payment-registries' }, 'Реестры'), ' / ']),
     el('div', { class: 'section-header' }, [

@@ -20,8 +20,8 @@ export async function bankStatementPage(container, { id }) {
   }
 
   const fixedQuery = { statement_id: statement.id };
-  const incoming = createIncomingList(refs, { fixedQuery, showRegistry: false });
-  const outgoing = createOutgoingList(refs, { fixedQuery, showSource: false });
+  const incoming = createIncomingList(refs, { fixedQuery, showRegistry: false, canEditRows: false });
+  const outgoing = createOutgoingList(refs, { fixedQuery, showSource: false, canEdit: false });
   const period = statement.period_from && statement.period_to ? `${formatDate(statement.period_from)} — ${formatDate(statement.period_to)}` : '';
   container.replaceChildren(el('div', { class: 'page' }, [
     el('nav', { class: 'breadcrumbs' }, [el('a', { href: '/bank-statements' }, 'Выписки'), ' / ']),

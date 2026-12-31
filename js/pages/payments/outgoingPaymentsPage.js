@@ -10,7 +10,7 @@ import { loadPaymentRefs, bankFilterOptions, categoryFilterOptions, dateFilters,
 
 // Список исходящих платежей. Используется и на странице «Исходящие платежи», и на странице выписки
 // (fixedQuery: {statement_id}, showSource: false).
-export function createOutgoingList(refs, { fixedQuery = {}, showSource = true, canEditRows = true } = {}) {
+export function createOutgoingList(refs, { fixedQuery = {}, showSource = true, canEdit, canEditRows } = {}) {
   return createCrudList({
     entityTitle: 'Платёж',
     addLabel: 'Добавить платёж',
@@ -18,6 +18,7 @@ export function createOutgoingList(refs, { fixedQuery = {}, showSource = true, c
     groupBy: (r) => monthLabel(r.payment_date),
     rowClass: seasonRowClass,
     fixedQuery,
+    canEdit,
     canEditRows,
     fields: outgoingPaymentFields({ banks: refs.banks, categories: refs.outgoingCategories }),
     filters: [
